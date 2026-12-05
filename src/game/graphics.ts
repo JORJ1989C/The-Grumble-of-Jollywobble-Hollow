@@ -1,7 +1,7 @@
 export type GfxId = 'mobile' | 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
 export interface Gfx { id: GfxId; label: string; pr: number; aa: boolean; shadows: boolean; shadowSize: number; bloom: number; seg: number; props: number; clutter: number; snow: number; radius: number; far: number; npcs: number; particles: number; outline: boolean; sprite: number }
 export const PRESETS: Record<GfxId, Gfx> = {
-  mobile: { id: 'mobile', label: 'Mobile (iPhone)', pr: 2, aa: true, shadows: true, shadowSize: 1024, bloom: 0, seg: 40, props: 0.8, clutter: 1, snow: 1000, radius: 1, far: 600, npcs: 0.75, particles: 0.6, outline: true, sprite: 1.5 },
+  mobile: { id: 'mobile', label: 'Mobile (iPhone)', pr: 2, aa: true, shadows: true, shadowSize: 1024, bloom: 0, seg: 40, props: 0.7, clutter: 1, snow: 1000, radius: 1, far: 600, npcs: 0.75, particles: 0.6, outline: true, sprite: 1.5 },
   potato: { id: 'potato', label: 'Potato', pr: 0.6, aa: false, shadows: false, shadowSize: 512, bloom: 0, seg: 14, props: 0.25, clutter: 0, snow: 250, radius: 1, far: 320, npcs: 0.5, particles: 0.3, outline: false, sprite: 0.1 },
   low: { id: 'low', label: 'Low', pr: 0.8, aa: false, shadows: false, shadowSize: 1024, bloom: 0, seg: 24, props: 0.5, clutter: 0.3, snow: 700, radius: 1, far: 480, npcs: 0.75, particles: 0.5, outline: false, sprite: 0.3 },
   medium: { id: 'medium', label: 'Medium', pr: 1, aa: true, shadows: true, shadowSize: 1024, bloom: 0.25, seg: 40, props: 0.8, clutter: 1, snow: 1500, radius: 2, far: 700, npcs: 1, particles: 0.8, outline: true, sprite: 1 },

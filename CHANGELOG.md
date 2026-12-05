@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - claymation pass
+- Claymation look: lumpy clay bump on everything, clearcoat sheen, 12 fps stop-motion poses and a boil/ink/grain style pass
+- Skinnier Grumble; default graphics now High (mobile keeps its own preset, slightly fewer props)
+- Objective arrow on screen and a Q "Where do I go?" key that flashes the gold beam
+
 ## Unreleased - attention pass
 - Every scene now has one headline activity (story, minigame, challenge or both), so scenes differ and each minigame appears about twice
 - Gold boost rings along the path to the next scene; fast travel from the map lands beside the story pad
