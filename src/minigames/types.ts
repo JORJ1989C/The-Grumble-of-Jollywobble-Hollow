@@ -1,0 +1,1 @@
+export interface MiniGame { id: string; title: string; intro: string; thresholds: [number, number, number]; run(c: CanvasRenderingContext2D, w: number, h: number, difficulty: number, keys: Set<string>, done: (score: number) => void): { update(dt: number): void; draw(): void; click?(x: number, y: number): void; stop(): void } }

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ctext y=%278.5%27 font-size=%279%27%3E🎄%3C/text%3E%3C/svg%3E" />
+<title>The Grumble of Jollywobble Hollow</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;font-family:Georgia,'Times New Roman',serif;color:#fff}
+  canvas#game{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  .pill{position:absolute;background:rgba(10,14,40,.65);border:2px solid #ffd35a;border-radius:18px;padding:6px 14px;font-size:16px}
+  #stats{top:12px;left:12px}#region{top:12px;right:12px}#quest{bottom:12px;left:12px;max-width:46vw}
+  #meter{bottom:12px;right:12px}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#c8102e;border:2px solid #fff;border-radius:16px;padding:10px 20px;opacity:0;transition:opacity .3s;font-size:18px}
+  #dialog{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);width:min(780px,92vw);background:rgba(10,14,40,.9);border:3px solid #ffd35a;border-radius:20px;padding:16px 22px;display:none;font-size:20px;line-height:1.4;pointer-events:auto}
+  #dialog b{color:#8fe36b}#dialog small{display:block;opacity:.7;margin-top:8px;font-size:13px}
+  #title{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#2b3a8f,#0b1030 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;z-index:5}
+  #title h1{font-size:min(8vw,64px);margin:0;color:#8fe36b;text-shadow:3px 3px #c8102e;transform:rotate(-2deg)}
+  #title p{max-width:560px;opacity:.9}
+  button{font:inherit;font-size:22px;padding:10px 26px;border-radius:30px;border:3px solid #fff;background:#c8102e;color:#fff;cursor:pointer}
+  button:hover{background:#e0213f}
+  #mg{position:fixed;inset:0;display:none;background:rgba(5,8,30,.88);z-index:4;align-items:center;justify-content:center;flex-direction:column}
+  #mg canvas{background:#16224f;border:4px solid #ffd35a;border-radius:16px;max-width:96vw;max-height:70vh}
+  #mgtext{margin:10px;font-size:20px}
+  #help{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.7}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="pill" id="stats"></div><div class="pill" id="region"></div>
+  <div class="pill" id="quest"></div><div class="pill" id="meter"></div>
+</div>
+<div id="toast"></div>
+<div id="help">WASD move · Shift run · Space jump/glide · E interact · M map · P photo · Esc pause</div>
+<div id="dialog"></div>
+<div id="mg"><div id="mgtext"></div><canvas id="mgc" width="720" height="440"></canvas></div>
+<div id="title">
+  <h1>The Grumble of<br/>Jollywobble Hollow</h1>
+  <p>Grumble Grizzlethorpe hates noise, glitter, and above all Glimmermas. But a crooked little village, a three-legged hound named Pickle, and one very long night may change a grumpy green heart.</p>
+  <button id="start">Begin the Grumbling</button>
+  <button id="cont" style="display:none;background:#2b7a3b">Continue</button>
+  <small id="quality"></small>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
