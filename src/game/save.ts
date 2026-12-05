@@ -10,14 +10,14 @@ export const defaultSettings = (): Settings => ({
 export interface SaveData {
   version: number; stars: number[]; visited: number[]; beats: string[]; mischief: number; merry: number; medals: Record<string, number>; playSeconds: number; pos: [number, number, number];
   achievements: string[]; hat: string; quests: string[]; finished: boolean; settings: Settings; talked: number; bestMG: Record<string, number>;
-  coins: number; owned: string[]; outfit: { scarf: string; collar: string }; cards: string[]; secrets: string[]; challenges: string[]; trials: Record<string, number>;
+  coins: number; owned: string[]; outfit: { scarf: string; collar: string }; cards: string[]; secrets: string[]; challenges: string[]; trials: Record<string, number>; hard: Record<string, number>;
   daily: { date: string; done: boolean }; tutorial: string[]; ngPlus: number; pins: { x: number; z: number; label: string }[]; photos: string[]; choices: Record<string, number>; npcStage: Record<string, number>;
 }
 export const SAVE_VERSION = 3;
 const KEY = 'grumble-save-v1';
 export const emptySave = (): SaveData => ({
   version: SAVE_VERSION, stars: [], visited: [], beats: [], mischief: 0, merry: 0, medals: {}, playSeconds: 0, pos: [70, 12, 70], achievements: [], hat: 'none', quests: [], finished: false, settings: defaultSettings(), talked: 0, bestMG: {},
-  coins: 0, owned: ['none'], outfit: { scarf: 'red', collar: 'green' }, cards: [], secrets: [], challenges: [], trials: {}, daily: { date: '', done: false }, tutorial: [], ngPlus: 0, pins: [], photos: [], choices: {}, npcStage: {},
+  coins: 0, owned: ['none'], outfit: { scarf: 'red', collar: 'green' }, cards: [], secrets: [], challenges: [], trials: {}, hard: {}, daily: { date: '', done: false }, tutorial: [], ngPlus: 0, pins: [], photos: [], choices: {}, npcStage: {},
 });
 /** Upgrade any older save to the current shape. Pure and total: unknown input yields a fresh save. */
 export function migrate(raw: unknown): SaveData {

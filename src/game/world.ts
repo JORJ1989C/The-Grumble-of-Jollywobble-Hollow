@@ -20,11 +20,11 @@ export function heightAt(x: number, z: number): number {
 
 export interface Collider { x: number; z: number; r: number; top: number }
 export interface Interactable { kind: 'minigame' | 'story' | 'star' | 'challenge' | 'secret'; pos: THREE.Vector3; mesh: THREE.Object3D; scene: SceneDef; id: string; taken?: boolean }
-interface Chunk { group: THREE.Group; scene: SceneDef; items: Interactable[]; spinners: THREE.Object3D[]; colliders: Collider[]; landmark: THREE.Vector3 }
+interface Chunk { group: THREE.Group; scene: SceneDef; items: Interactable[]; spinners: THREE.Object3D[]; colliders: Collider[]; landmark: THREE.Vector3; boosts: THREE.Vector3[] }
 
 export class World {
   root = new THREE.Group(); chunks = new Map<number, Chunk>(); mats = new Map<string, THREE.Material>();
-  geos = { cone: new THREE.ConeGeometry(1, 1, 7), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 10, 8) };
+  geos = { cone: new THREE.ConeGeometry(1, 1, 7), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 10, 8), ring: new THREE.TorusGeometry(2.4, 0.22, 8, 20) };
   gfx: Gfx = getGfx('ultra'); get quality() { return this.gfx.props; }
   constructor(public three: THREE.Scene) { three.add(this.root); Object.values(this.geos).forEach(g => { g.userData.shared = true; }); }
   mat(c: number, rough = 0.8, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = this.mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0x000000, emissiveIntensity: emissive }); m.userData.shared = true; this.mats.set(k, m); } return m; }
@@ -62,7 +62,10 @@ export class World {
     if (scene.id % 10 === 5) { mk('secret', ox + 20 + rnd() * (CELL - 40), oz + 20 + rnd() * (CELL - 40), 0xffd35a, `secret-${scene.region}`, 1.6); items[items.length - 1].mesh.visible = false; }
     if (hasChallenge(scene)) mk('challenge', ox + CELL / 2 - 12, oz + CELL / 2 + 12, 0x4aa8ff, `ch-${scene.id}`, 2);
     for (let i = 0; i < scene.stars; i++) mk('star', ox + 15 + rnd() * (CELL - 30), oz + 15 + rnd() * (CELL - 30), 0xffd35a, `star-${scene.id}-${i}`, 0.9);
-    const spinners = decorate(g, scene, rnd, this.quality * (far ? 0.4 : 1)); if (!far) addClutter(g, scene, rnd, this.gfx); this.root.add(g); return { group: g, scene, items, spinners, colliders, landmark: new THREE.Vector3(lx, ly + 6, lz) };
+    // boost rings: a gold trail along the path to the next scene (shorter trips, a reason to follow the path)
+    const boosts: THREE.Vector3[] = []; const spin0: THREE.Object3D[] = [];
+    if (scene.gz < GRID - 1) { const ringM = new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0.85, fog: false }); for (let i = 0; i < 4; i++) { const z = oz + CELL * (0.58 + i * 0.1), x = ox + CELL / 2 + Math.sin(i * 1.4 + scene.id) * 6, y = heightAt(x, z) + 3.2; const r = new THREE.Mesh(this.geos.ring, ringM); r.position.set(x, y, z); r.userData.spin = 0; g.add(r); boosts.push(new THREE.Vector3(x, y, z)); spin0.push(r); } }
+    const spinners = decorate(g, scene, rnd, this.quality * (far ? 0.4 : 1)); if (!far) addClutter(g, scene, rnd, this.gfx); this.root.add(g); void spin0; return { group: g, scene, items, spinners, colliders, boosts, landmark: new THREE.Vector3(lx, ly + 6, lz) };
   }
 
   rebuild() { for (const c of this.chunks.values()) this.root.remove(c.group); this.chunks.clear(); }

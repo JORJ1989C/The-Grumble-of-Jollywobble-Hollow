@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - attention pass
+- Every scene now has one headline activity (story, minigame, challenge or both), so scenes differ and each minigame appears about twice
+- Gold boost rings along the path to the next scene; fast travel from the map lands beside the story pad
+- Minigame Hard mode (2x coins, separate bests) and a daily challenge worth 10 coins
+- Region identity: colour tint, music style, a signature mechanic (wind, low gravity, bouncy sugar and more) and a recurring guest per region
+- Pacing: milestone gifts (outfits, coins) from guest characters and a surprise guest visit every four minutes
+
 ## Unreleased - "all 100" pass
 - 25 minigames, a challenge on every scene (6 types), 100 collectable cards, hidden secrets revealed by Jax's bark
 - Prop and building collision, wall jump, sled on snowy slopes, camera pulled in by solid props, gamepad support

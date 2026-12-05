@@ -1,5 +1,18 @@
 // Procedural music + SFX, no audio files.
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // major pentatonic-ish
+type Style = { day: number[]; night: number[]; wave: OscillatorType; len: number; vol: number };
+const STYLE: Record<string, Style> = {
+  peak: { day: [0, 2, 4, 2, 3, 5, 4, 1], night: [0, 2, 1, 2, 0, 3, 2, 1], wave: 'triangle', len: 0.5, vol: 0.22 },
+  woods: { day: [0, 1, 2, 4, 2, 1, 0, 3], night: [0, 0, 2, 1, 0, 0, 3, 1], wave: 'sine', len: 0.7, vol: 0.26 },
+  marsh: { day: [4, 2, 4, 5, 4, 2, 0, 2], night: [0, 4, 2, 4, 0, 2, 1, 0], wave: 'square', len: 0.22, vol: 0.07 },
+  square: { day: [0, 2, 4, 5, 4, 2, 4, 0], night: [0, 2, 4, 2, 0, 2, 1, 0], wave: 'triangle', len: 0.35, vol: 0.24 },
+  workshop: { day: [0, 0, 4, 4, 2, 2, 5, 5], night: [0, 4, 0, 4, 2, 5, 2, 4], wave: 'sawtooth', len: 0.18, vol: 0.05 },
+  lake: { day: [0, 3, 1, 4, 2, 5, 3, 1], night: [0, 1, 0, 3, 0, 1, 0, 2], wave: 'sine', len: 0.9, vol: 0.27 },
+  hills: { day: [0, 2, 3, 5, 3, 2, 4, 2], night: [0, 2, 1, 2, 3, 2, 1, 0], wave: 'triangle', len: 0.6, vol: 0.22 },
+  docks: { day: [5, 4, 2, 4, 5, 2, 0, 2], night: [0, 5, 4, 2, 0, 4, 2, 1], wave: 'sine', len: 0.8, vol: 0.25 },
+  caves: { day: [0, 1, 0, 3, 0, 1, 0, 5], night: [0, 0, 1, 0, 0, 3, 0, 1], wave: 'square', len: 0.3, vol: 0.06 },
+  heights: { day: [0, 4, 5, 4, 2, 4, 5, 2], night: [0, 2, 4, 2, 0, 5, 4, 2], wave: 'triangle', len: 0.4, vol: 0.24 },
+};
 const BASE: Record<string, number> = { peak: 220, woods: 196, marsh: 261.6, square: 261.6, workshop: 246.9, lake: 174.6, hills: 233, docks: 220, caves: 164.8, heights: 293.7 };
 export class Audio {
   ctx: AudioContext | null = null; master!: GainNode; biome = 'peak'; timer = 0; step = 0; muted = false; intensity = 0;
@@ -16,8 +29,8 @@ export class Audio {
   }
   tick() {
     if (!this.ctx) return; const base = BASE[this.biome] ?? 220; this.step++;
-    const pat = this.night > 0.5 ? [0, 2, 1, 2, 0, 3, 2, 1] : [0, 2, 4, 2, 3, 5, 4, 1];
-    this.note(base * Math.pow(2, SCALE[pat[this.step % 8]] / 12), 0.5, 'triangle', 0.22);
+    const st = STYLE[this.biome] ?? STYLE.peak; const pat = this.night > 0.5 ? st.night : st.day;
+    this.note(base * Math.pow(2, SCALE[pat[this.step % 8]] / 12), st.len, st.wave, st.vol);
     if (this.step % 4 === 0) this.note(base / 2, 1.6, 'sine', 0.2);
     if (this.step % 2 === 1) this.note(base * 4 * Math.pow(2, SCALE[(this.step * 3) % 5] / 12), 0.12, 'sine', 0.05 + this.intensity * 0.05); // sleigh-bell sparkle
   }

@@ -13,6 +13,7 @@ export const COUPLETS = [
   'The clock in the cave goes tick, then tock, then occasionally hiccups: a very strange clock.', 'Hang a light high and a light down low, and the one in between will glow, glow, glow.', 'Sing it loud and sing it wrong: the worst-sung verse makes the best song.',
   'The reindeer-ish things are a mystery to me. They are not deer. They are not a tree.', 'Glimmermas Eve is a night to be had, with a heart that is warm, and a scarf that is plaid.',
 ];
+const MASCOT = ['sam', 'yukon', 'rugby', 'kermit', 'hermey', 'emmet', 'ralphie', 'cruiser', 'bleep', 'rudolph']; // one recurring guest per region
 const NAMES = ['Pip', 'Dottle', 'Marzi', 'Bimble', 'Fenwick', 'Tansy', 'Oggle', 'Pomp', 'Nib', 'Wren', 'Mabbit', 'Toddle'];
 const HATS = [0xc8102e, 0x2b7a3b, 0xffd35a, 0x3a6fe0, 0xff4f78, 0xb06bff];
 export interface Npc { mesh: THREE.Group; name: string; line: string; home: THREE.Vector3; t: number; speed: number; cast?: CastSpec; moving?: boolean; }
@@ -31,7 +32,7 @@ export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1
   }
   const n = s.focus === 'story' ? 2 : 1; void count;
   for (let k = 0; k < n; k++) {
-    const sp = CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp, D); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
+    const sp = s.id % 2 === 0 && k === 0 ? (CAST.find(c => c.id === MASCOT[s.region]) ?? CAST[0]) : CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp, D); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
     g.position.set(x, heightAt(x, z), z); parent.add(g);
     out.push({ mesh: g, name: sp.name, cast: sp, line: `${sp.line}\n\n(${sp.show}, visiting ${s.name})`, home: g.position.clone(), t: r() * 10, speed: 0.35 + r() * 0.3 });
   }

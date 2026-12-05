@@ -21,10 +21,11 @@ import * as UI2 from './game/ui2';
 import { ACTIONS, keyOf } from './game/keys';
 import { Particles } from './game/particles';
 import { setLang } from './game/i18n';
+import { CAST } from './game/cast';
 import { plant } from './game/ground';
 import { installUiExtras } from './game/uiextras';
 import { Challenges, checkPhoto, cardName } from './game/challenges';
-import { SHOP } from './game/progress';
+import { SHOP, todayKey, dailyChallenge } from './game/progress';
 import { initMobile, isTouchEnabled } from './game/mobile';
 import { createGrumble, createJax, type Pose } from './game/characters';
 
@@ -103,6 +104,7 @@ const openPanel = (name: string) => {
 function nextSteps(): string[] {
   const out: string[] = []; const nb = BEATS.find(b => !save.beats.includes(b.id)); if (nb) out.push(`Story: go to ${SCENES[nb.scene].name} (${SCENES[nb.scene].regionName}). Follow the gold beam.`); else out.push('Story complete! Collect every Glimmer Star.');
   const sc = sceneAt(pos.x, pos.z); if (sc) { const here = save.stars.filter(i => Math.floor(i / 3) === sc.id).length; if (here < 3) out.push(`Here: find ${3 - here} more Glimmer Star${3 - here > 1 ? 's' : ''} (press B and Jax sniffs one out).`); else if (hasChallenge(sc) && !save.challenges.includes('ch-' + sc.id)) out.push('Here: try the blue challenge beacon for coins and a card.'); else if (sc.minigame !== 'none' && (save.medals['mg-' + sc.id] ?? 0) < 3) out.push(`Here: beat the ${MG_TITLES[sc.minigame]} for a better medal.`); else out.push('This scene is done. Try the next one!'); }
+  if (dailyOpen()) { const g = dailyChallenge(todayKey(), Object.keys(MG_TITLES)).game; const where = SCENES.find(x => x.minigame === g); out.splice(1, 0, `Daily: play ${MG_TITLES[g]}${where ? ' at ' + where.name : ''} for +10 coins.`); }
   out.push(`You have ${save.coins} coins. Esc → Shop for hats and scarves.`); return out.slice(0, 3);
 }
 function openPause() { UI.hidePanels(); UI2.showPause(save, { onChange: applySettings, onGfx: (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, onReset: () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, onHat: id => { save.hat = id; setHat(id); persist(); }, onResume: () => { UI.hidePanels(); paused = false; }, next: nextSteps, open: openPanel }); }
@@ -112,8 +114,18 @@ function buy(id: string): string {
   if (it.kind === 'hat') { save.hat = it.value; setHat(it.value); } else if (it.kind === 'scarf') { save.outfit.scarf = it.value; grumble.setColor?.('scarf', it.value); } else { save.outfit.collar = it.value; jaxRig.setColor?.('collar', it.value); }
   audio.sfx('win'); persist(); return `Equipped ${it.name}`;
 }
-function reward(coins: number, card?: string) { save.coins += coins; toast(`+${coins} coins${card ? ` · new card: ${card}` : ''}`); if (card && !save.cards.includes(card)) save.cards.push(card); persist(); }
-let lastBiome = 'square', sledOn = false, climbCd = 0;
+function reward(coins0: number, card?: string) { const coins = Math.round(coins0 * mech().coin); save.coins += coins; toast(`+${coins} coins${card ? ` · new card: ${card}` : ''}`); if (card && !save.cards.includes(card)) save.cards.push(card); persist(); }
+interface Mech { speed: number; jump: number; gravity: number; glide: number; dashCd: number; wind: number; coin: number; reveal: number; sled: number; desc: string }
+const M0: Mech = { speed: 1, jump: 1, gravity: 1, glide: 1, dashCd: 1, wind: 0, coin: 1, reveal: 1, sled: 1, desc: '' };
+const MECH: Mech[] = [
+  { ...M0, wind: 1, sled: 1.2, desc: 'Gusting winds shove you around. Sleds fly here.' }, { ...M0, glide: 1.8, desc: 'Tall trees: you glide much longer.' },
+  { ...M0, speed: 0.88, jump: 1.22, desc: 'Sticky sugar: slower, but extra bouncy.' }, { ...M0, coin: 1.25, desc: 'Festival crowds tip well: +25% coins.' },
+  { ...M0, dashCd: 0.45, desc: 'Gear-powered: your dash recharges twice as fast.' }, { ...M0, sled: 1.5, desc: 'Slippery ice and the fastest sleds in the Hollow.' },
+  { ...M0, glide: 2.4, desc: 'Warm updrafts: glide almost forever.' }, { ...M0, gravity: 0.62, desc: 'Cloud Docks: low gravity. Jump far!' },
+  { ...M0, reveal: 1.9, desc: 'Dark caves: Jax sniffs out secrets from much farther away.' }, { ...M0, speed: 1.12, desc: 'Thin air: you run faster.' },
+];
+let curRegion = 0; const mech = () => MECH[curRegion] ?? M0;
+let boostT = 0; let lastBiome = 'square', sledOn = false, climbCd = 0;
 const particles = new Particles(scene);
 const chCtx = { scene, pos, save: () => save, toast, persist, sfx: (k: Parameters<typeof audio.sfx>[0]) => audio.sfx(k), world, camera, particles, jaxPos: () => pickle.position, npcPositions: () => npcs.map(n => n.mesh.position), night: () => atmo.night, reward };
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); beam.visible = false; beam.renderOrder = 5; scene.add(beam);
@@ -148,6 +160,31 @@ function tutorialStep() {
 }
 const tutShown = new Set<string>(); void tutShown;
 function objectiveHint() { const b = BEATS.find(x => !save.beats.includes(x.id)); if (!b) return; const sc = SCENES.find(x => x.id === b.scene); if (!sc) return; const tx = sc.gx * CELL + CELL / 2, tz = sc.gz * CELL + CELL / 2; const dx = tx - pos.x, dz = tz - pos.z; const ang = Math.atan2(dx, -dz) - (-camYaw); const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']; void ang; const compass = dirs[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]; toast(`Hint: the story continues at ${sc.name}, about ${Math.round(Math.hypot(dx, dz))}m ${compass}`); }
+/** Pacing: a small surprise every few minutes so something new always arrives. */
+interface Milestone { id: string; who: string; when: () => boolean; item?: string; coins?: number; lines: string[] }
+const MILESTONES: Milestone[] = [
+  { id: 'm-3v', who: 'kermit', when: () => save.visited.length >= 3, item: 'scarf:blue', lines: ['Hi-ho! Three scenes already? Take this blue scarf, a gift from the Hollow.', 'Wear it from the shop menu (Esc, then Shop).'] },
+  { id: 'm-10s', who: 'rudolph', when: () => save.stars.length >= 10, item: 'hat:beanie', lines: ['Ten Glimmer Stars! That calls for a hat. A striped beanie, warm and a bit ridiculous.'] },
+  { id: 'm-10v', who: 'rugby', when: () => save.visited.length >= 10, item: 'collar:red', lines: ['Ten scenes! Jax deserves a collar. Red suits dogs who bark at weather.'] },
+  { id: 'm-30s', who: 'sam', when: () => save.stars.length >= 30, coins: 20, lines: ['Thirty stars. Somebody is sparkling. Here are 20 coins for the shop.'] },
+  { id: 'm-5c', who: 'emmet', when: () => save.challenges.length >= 5, coins: 15, lines: ['Five challenges won! A washtub bass and 15 coins for you.'] },
+  { id: 'm-25v', who: 'hermey', when: () => save.visited.length >= 25, item: 'scarf:gold', lines: ['A quarter of the Hollow explored. A gold scarf, because you deserve a little shine.'] },
+  { id: 'm-3x', who: 'bleep', when: () => save.secrets.length >= 3, item: 'scarf:green', lines: ['BLEEP. Three secrets found. Reward: green scarf. BLEEP.'] },
+  { id: 'm-50v', who: 'scrooge', when: () => save.visited.length >= 50, item: 'hat:chef', lines: ['Fifty scenes... humbug. Fine. Impressive. Have a chef hat. Do not tell anyone I said so.'] },
+  { id: 'm-100s', who: 'ralphie', when: () => save.stars.length >= 100, item: 'hat:flower', lines: ['A hundred stars! A flower crown is not a BB gun, but it is close.'] },
+  { id: 'm-75v', who: 'yukon', when: () => save.visited.length >= 75, coins: 50, lines: ['Seventy-five scenes! Found gold at last: 50 coins. Bumbles bounce, friend!'] },
+];
+let msT = 0, nextVisit = save.playSeconds + 240, lastCelebrate = save.playSeconds - 999;
+function pacingTick(dt: number) {
+  msT += dt; if (msT < 1 || inDialog || inMG || paused || photo || !started) return; msT = 0; if (save.playSeconds - lastCelebrate < 20) return;
+  const ms = MILESTONES.find(m => !save.npcStage[m.id] && m.when());
+  if (ms) { save.npcStage[ms.id] = 1; lastCelebrate = save.playSeconds; const sp = CAST.find(c => c.id === ms.who); const extra: string[] = [];
+    if (ms.item && !save.owned.includes(ms.item)) { save.owned.push(ms.item); const it = SHOP.find(x => x.id === ms.item); extra.push(`New item unlocked: ${it?.name ?? ms.item}.`); }
+    if (ms.coins) { save.coins += ms.coins; extra.push(`+${ms.coins} coins.`); }
+    particles.confetti(pos); audio.sfx('achieve'); say(sp?.name ?? 'A friend', [...ms.lines, ...extra]); persist(); return; }
+  if (save.playSeconds > nextVisit) { const unmet = CAST.filter(c => !save.npcStage['met:' + c.id]); const sp = unmet[Math.floor(Math.random() * unmet.length)]; nextVisit = save.playSeconds + 240; lastCelebrate = save.playSeconds;
+    if (sp) { save.npcStage['met:' + sp.id] = 1; save.coins += 2; particles.confetti(pos); audio.sfx('win'); say(sp.name, [sp.line, `(${sp.name} pops by from ${sp.show} and leaves 2 coins. ${CAST.length - unmet.length + 1}/${CAST.length} guests met.)`]); persist(); } }
+}
 let padPrev = [false, false, false, false];
 function pollPad() { const o = { x: 0, y: 0, jump: false, act: false, dash: false, throw: false }; const g = navigator.getGamepads?.().find(x => x); if (!g) return o; const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v); o.x = dz(g.axes[0] ?? 0); o.y = -dz(g.axes[1] ?? 0); const b = [0, 2, 1, 3].map(i => !!g.buttons[i]?.pressed); o.jump = b[0] && !padPrev[0]; o.act = b[1] && !padPrev[1]; o.dash = b[2] && !padPrev[2]; o.throw = b[3] && !padPrev[3]; padPrev = b; camYaw += dz(g.axes[2] ?? 0) * 0.04; camPitch = Math.max(0.05, Math.min(1.2, camPitch + dz(g.axes[3] ?? 0) * 0.03)); return o; }
 function interactOnce() { if (inDialog) nextLine(); else if (!inMG) interact(); }
@@ -171,7 +208,7 @@ addEventListener('keydown', e => {
   if (a === 'journal') { e.preventDefault(); if (document.getElementById('questlog')?.style.display === 'block') UI.hidePanels(); else UI2.showJournal(save, Object.keys(MG_TITLES), () => UI.hidePanels()); }
   if (a === 'stats') { if (document.getElementById('stats-panel')?.style.display === 'block') UI.hidePanels(); else UI2.showStatsPanel(save); }
   if (a === 'help') { if (document.getElementById('controls')?.style.display === 'block') UI.hidePanels(); else UI.showControls(); }
-  if (a === 'dash' && dashCd <= 0 && !inDialog) { dash = 0.22; dashCd = 1.1; audio.sfx('dash'); } if (a === 'throw' && throwCd <= 0 && !inDialog) throwBall(); if (a === 'bark') bark(); if (a === 'wave') { wave = 1.4; toast('Grumble waves. Grudgingly.'); }
+  if (a === 'dash' && dashCd <= 0 && !inDialog) { dash = 0.22; dashCd = 1.1 * mech().dashCd; audio.sfx('dash'); } if (a === 'throw' && throwCd <= 0 && !inDialog) throwBall(); if (a === 'bark') bark(); if (a === 'wave') { wave = 1.4; toast('Grumble waves. Grudgingly.'); }
   if (a === 'sled') toggleSled();
   if (a === 'jump') { e.preventDefault(); jumpBuf = 0.15; }
   if (k === ' ' && a !== 'jump') e.preventDefault();
@@ -186,7 +223,7 @@ const touch = { x: 0, y: 0, mag: 0 };
 const mob = initMobile({ touch,
   interact: () => { if (inDialog) nextLine(); else if (!inMG) interact(); },
   jump: () => { jumpBuf = 0.15; keys.add(' '); }, jumpRelease: () => { keys.delete(' '); },
-  dash: () => { if (dashCd <= 0 && !inDialog && !inMG) { dash = 0.22; dashCd = 1.1; audio.sfx('dash'); } },
+  dash: () => { if (dashCd <= 0 && !inDialog && !inMG) { dash = 0.22; dashCd = 1.1 * mech().dashCd; audio.sfx('dash'); } },
   throwBall: () => { if (throwCd <= 0 && !inDialog && !inMG) throwBall(); }, bark: () => { if (!inMG) bark(); },
   menu: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), map: () => { if (!inMG) toggleMap(); },
   quests: () => { if (document.getElementById('questlog')?.style.display === 'block') UI.hidePanels(); else UI.showQuestLog(save); },
@@ -239,7 +276,7 @@ function interact() {
 }
 function finale() { save.finished = true; let e = endingFor(save.mischief, save.merry); if (save.secrets.length >= 8 && save.challenges.length >= 20) e = { title: 'The Secret Keeper', text: 'Grumble has found every hidden corner of the Hollow, and the Wobblers have named a lantern after him. He pretends not to cry.' }; else if (save.mischief >= 20) e = { title: 'The Mischief Maker', text: 'Grumble pranked the feast so thoroughly that it became tradition. The Wobblers cheer. Jax hides.' }; save.ngPlus++; toast('New Game+ unlocked: replay the story from the pause menu journal!'); setTimeout(() => say(`ENDING: ${e.title}`, [e.text, `Merry ${save.merry}, Mischief ${save.mischief}. Keep exploring: stars and minigames remain!`]), 400); afterDialog = () => { UI.showCredits(save); setTimeout(() => { if (confirm('Start New Game+? You keep coins, cards, outfits and secrets; the story restarts with more Merry needed.')) { save.beats = []; save.mischief = 0; save.merry = 0; save.finished = false; save.tutorial = ['move', 'jump', 'interact', 'map']; persist(); toast('New Game+ ' + save.ngPlus + ' begins!'); } }, 1500); }; }
 function nearestNpc(r: number) { let b: Npc | null = null, bd = r; for (const n of npcs) { const d = n.mesh.position.distanceTo(pos); if (d < bd) { bd = d; b = n; } } return b; }
-function bark() { audio.sfx('bark'); if (world.revealSecrets(pos, 55)) toast('Jax sniffs... something is hidden nearby!'); wave = 0; let best: THREE.Vector3 | null = null, bd = 1e9; for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken) { const d = i.pos.distanceTo(pos); if (d < bd) { bd = d; best = i.pos; } } if (best) { sniff = best.clone(); sniffT = 8; toast('Jax sniffs out a Glimmer Star!'); } else toast('Jax finds no stars nearby.'); }
+function bark() { audio.sfx('bark'); if (world.revealSecrets(pos, 55 * mech().reveal)) toast('Jax sniffs... something is hidden nearby!'); wave = 0; let best: THREE.Vector3 | null = null, bd = 1e9; for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken) { const d = i.pos.distanceTo(pos); if (d < bd) { bd = d; best = i.pos; } } if (best) { sniff = best.clone(); sniffT = 8; toast('Jax sniffs out a Glimmer Star!'); } else toast('Jax finds no stars nearby.'); }
 function throwBall() { throwCd = 0.35; audio.sfx('throw'); const m = new THREE.Mesh(trailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff })); m.scale.setScalar(1.6); m.position.copy(pos).add(new THREE.Vector3(0, 2.2, 0)); scene.add(m); const d = new THREE.Vector3(Math.sin(yaw), 0.35, Math.cos(yaw)).normalize(); balls.push({ m, v: d.multiplyScalar(26), life: 2 }); }
 
 function quitMG() { clearMgPrompt(); mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
@@ -249,6 +286,7 @@ for (const id of ['lanterns', 'snowball', 'whack', 'pop', 'lights', 'slide', 'ch
 for (const id of ['cookie', 'stacker', 'fishing', 'cocoa', 'reaction']) MG_CONTROLS[id] = ['Space bar', 'TAP / HOLD button'];
 for (const id of ['stardash', 'slalom', 'catcher', 'balance', 'sort', 'rope']) MG_CONTROLS[id] = ['← → or A D', '◀ ▶ buttons'];
 MG_CONTROLS.dodge = ['↑ ↓ or W S', '▲ ▼ buttons']; MG_CONTROLS.carol = MG_CONTROLS.maze = ['Arrow keys or WASD', 'Arrow buttons']; MG_CONTROLS.wrap = ['R G Y B keys', 'Colour buttons'];
+let mgHardNow = false; const dailyOpen = () => { const d = todayKey(); if (save.daily.date !== d) save.daily = { date: d, done: false }; return !save.daily.done; };
 let lastMG: { sc: SceneDef; it: { id: string } } | null = null; let mgCard: HTMLElement | null = null; let mgStartKey: ((e: KeyboardEvent) => void) | null = null; let mgTimer = 0;
 function clearMgPrompt() { mgCard?.remove(); mgCard = null; document.getElementById('mgcount')?.remove(); clearTimeout(mgTimer); if (mgStartKey) { removeEventListener('keydown', mgStartKey); mgStartKey = null; } }
 async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
@@ -256,8 +294,9 @@ async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
   inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = g.title; clearMgPrompt();
   const c = ($('mgc') as HTMLCanvasElement); const ctx = c.getContext('2d')!; ctx.fillStyle = '#16224f'; ctx.fillRect(0, 0, c.width, c.height);
   const touchOn = isTouchEnabled(save.settings.touchControls); const ctl = MG_CONTROLS[sc.minigame] ?? ['Keyboard', 'On-screen buttons']; const pb = save.bestMG[it.id] ?? 0; const have = save.medals[it.id] ?? 0; const th = g.thresholds;
+  const mgIds = Object.keys(MG_TITLES); const isDaily = dailyOpen() && dailyChallenge(todayKey(), mgIds).game === sc.minigame; let hard = false; mgHardNow = false;
   const card = document.createElement('div'); card.id = 'mgcard'; mgCard = card;
-  card.innerHTML = `<h2>${g.title}</h2><p class="goal">${g.intro}</p><div class="row"><span>Controls</span><b>${touchOn ? ctl[1] : ctl[0]}</b></div><div class="row"><span>Medals</span><b>🥉 ${th[0]} · 🥈 ${th[1]} · 🥇 ${th[2]}</b></div><div class="row"><span>Your best</span><b>${pb ? pb + ' ' + ['', '🥉', '🥈', '🥇'][have] : 'not played yet'}</b></div><button id="mg-go">${retry ? 'Play again' : 'Start'} ${touchOn ? '' : '(Enter)'}</button><button id="mg-leave" class="plain">Leave (Esc)</button>`;
+  card.innerHTML = `<h2>${g.title}</h2><p class="goal">${g.intro}</p><div class="row"><span>Controls</span><b>${touchOn ? ctl[1] : ctl[0]}</b></div><div class="row"><span>Medals</span><b>🥉 ${th[0]} · 🥈 ${th[1]} · 🥇 ${th[2]}</b></div>${isDaily ? '<div class="row daily"><span>⭐ Daily challenge</span><b>+10 coins for any medal</b></div>' : ''}<div class="row"><span>Mode</span><button id="mg-mode" class="tinted">Normal</button></div><div class="row"><span>Your best</span><b>${pb ? pb + ' ' + ['', '🥉', '🥈', '🥇'][have] : 'not played yet'}</b></div><button id="mg-go">${retry ? 'Play again' : 'Start'} ${touchOn ? '' : '(Enter)'}</button><button id="mg-leave" class="plain">Leave (Esc)</button>`;
   $('mg').appendChild(card);
   const run = () => {
     clearMgPrompt(); const cd = document.createElement('div'); cd.id = 'mgcount'; $('mg').appendChild(cd); let n = 3;
@@ -265,11 +304,12 @@ async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
     tick();
   };
   const begin = () => {
-    keys.clear(); mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now();
+    keys.clear(); mgHandle = g.run(ctx, c.width, c.height, sc.difficulty + (hard ? 2 : 0), keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now();
     const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop);
   };
   mgStartKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
   addEventListener('keydown', mgStartKey);
+  $('mg-mode').onclick = () => { hard = !hard; mgHardNow = hard; $('mg-mode').textContent = hard ? 'Hard · tougher, 2× coins' : 'Normal'; $('mg-mode').className = hard ? 'destructive' : 'tinted'; };
   $('mg-go').onclick = run; $('mg-leave').onclick = () => quitMG();
   c.onclick = e => { const r = c.getBoundingClientRect(); mgHandle?.click?.((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height); };
 }
@@ -277,14 +317,14 @@ async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
 function endMG(id: string, th: [number, number, number], score: number, itemId: string) {
   clearMgPrompt();
   mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
-  const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; let earned = 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; earned = (m - best) * 3; save.coins += earned; particles.confetti(pos); } if (m === 3) { const sid = parseInt(itemId.split('-')[1]); if (!Number.isNaN(sid)) { const cn = cardName(sid); if (!save.cards.includes(cn)) { save.cards.push(cn); toast(`New card: ${cn}`); } } } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
+  const m = medalFor(score, th); const store = mgHardNow ? save.hard : save.medals; const best = store[itemId] ?? 0; let earned = 0; if (m > best) { store[itemId] = m; save.merry += (m - best) * 2; earned = Math.round((m - best) * (mgHardNow ? 6 : 3) * mech().coin); save.coins += earned; particles.confetti(pos); } let dailyMsg = ''; { const sid0 = parseInt(itemId.split('-')[1]); const sc0 = SCENES[sid0]; if (sc0 && m >= 1 && dailyOpen() && dailyChallenge(todayKey(), Object.keys(MG_TITLES)).game === sc0.minigame) { save.daily.done = true; save.coins += 10; earned += 10; dailyMsg = ' Daily challenge complete! +10 coins.'; } } if (m === 3 && !mgHardNow) { const sid = parseInt(itemId.split('-')[1]); if (!Number.isNaN(sid)) { const cn = cardName(sid); if (!save.cards.includes(cn)) { save.cards.push(cn); toast(`New card: ${cn}`); } } } const pbk = mgHardNow ? 'hard:' + itemId : itemId; const pb = save.bestMG[pbk] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[pbk] = score; audio.sfx(m ? 'win' : 'miss');
   const nxt = m >= 3 ? 'You have the top medal here!' : `Need ${th[Math.min(2, m)]} for the ${['bronze', 'silver', 'gold'][m]} medal.`;
-  say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} ${nxt}`, earned ? `+${earned} coins (total ${save.coins}). Spend them in the shop (Esc → Shop).` : 'Medals pay coins the first time you earn them.']); void id; const again = lastMG; afterDialog = () => { if (again) void startMG(again.sc, again.it, true); }; checkProgress(); persist();
+  say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} ${nxt}`, earned ? `+${earned} coins (total ${save.coins}).${dailyMsg} Spend them in the shop (Esc → Shop).` : 'Medals pay coins the first time you earn them.']); void id; const again = lastMG; afterDialog = () => { if (again) void startMG(again.sc, again.it, true); }; checkProgress(); persist();
 }
 function toggleMap() {
   let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 1024; el.height = 1024; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;width:min(92vmin,880px);height:min(92vmin,880px)'; document.body.appendChild(el);
-    el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && save.visited.includes(s.id)) { pos.set(gx * CELL + CELL / 2, heightAt(gx * CELL + CELL / 2, gz * CELL + CELL / 2) + 1, gz * CELL + CELL / 2); vy = 0; toast(`Chimney-pipe to ${s.name}`); toggleMap(); } else toast('Visit a scene first to unlock fast travel'); }; }
-  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; let mc = document.getElementById('mapclose'); if (!mc) { mc = document.createElement('button'); mc.id = 'mapclose'; mc.textContent = 'Close map'; mc.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:none'; mc.onclick = () => toggleMap(); document.body.appendChild(mc); } mc.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
+    el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && save.visited.includes(s.id)) { { const tx = gx * CELL + CELL / 2, tz = gz * CELL + CELL / 2 - 4; pos.set(tx, heightAt(tx, tz) + 1, tz); vy = 0; vel.set(0, 0, 0); pickle.position.set(tx - 2, pos.y, tz - 2); audio.sfx('win'); particles.confetti(pos); canvas.animate([{ filter: 'brightness(3)' }, { filter: 'brightness(1)' }], { duration: 450 }); toast(`Chimney-pipe to ${s.name}`); toggleMap(); } } else toast(s ? 'Visit this scene on foot first to unlock fast travel. Follow the gold rings for a speed boost!' : 'Nothing there'); }; }
+  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; let mc = document.getElementById('mapclose'); if (!mc) { mc = document.createElement('button'); mc.id = 'mapclose'; mc.textContent = 'Close map  ·  tap a visited scene to travel there'; mc.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:none'; mc.onclick = () => toggleMap(); document.body.appendChild(mc); } mc.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
 }
 
 let hudT = 0; const camGoal = new THREE.Vector3(); const tmp = new THREE.Vector3(); let t0 = performance.now(); let wasGrounded = false; let nextShake = 0;
@@ -298,30 +338,33 @@ function frame(now: number) {
     clock += dt; save.playSeconds += dt; saveTimer += dt; achT += dt; dashCd -= dt; throwCd -= dt; jumpBuf -= dt; wave = Math.max(0, wave - dt); sniffT -= dt;
     const sc = sceneAt(pos.x, pos.z); const biome = sc?.biome ?? 'peak';
     if (!inDialog) {
-      const gpd = pollPad(); if (gpd.jump) jumpBuf = 0.15; if (gpd.act) interactOnce(); if (gpd.dash && dashCd <= 0) { dash = 0.22; dashCd = 1.1; audio.sfx('dash'); } if (gpd.throw && throwCd <= 0) throwBall();
+      const gpd = pollPad(); if (gpd.jump) jumpBuf = 0.15; if (gpd.act) interactOnce(); if (gpd.dash && dashCd <= 0) { dash = 0.22; dashCd = 1.1 * mech().dashCd; audio.sfx('dash'); } if (gpd.throw && throwCd <= 0) throwBall();
       const f = gpd.y + (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - touch.y, r = gpd.x + (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + touch.x;
-      const run = keys.has('shift'); let target = run ? 17 : 9; if (touch.mag > 0) target *= touch.mag > 0.9 ? 1.45 : Math.max(0.4, touch.mag); const slope = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2;
+      const run = keys.has('shift'); let target = (run ? 17 : 9) * (boostT > 0 ? 1.6 : 1) * mech().speed; if (touch.mag > 0) target *= touch.mag > 0.9 ? 1.45 : Math.max(0.4, touch.mag); const slope = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2;
       const ice = biome === 'lake' || sledOn; const accel = ice ? 5 : 22;
       if (f || r) { tmp.set(r, 0, -f).normalize(); const ang = Math.atan2(tmp.x, -tmp.z) + camYaw; const dx = Math.sin(ang), dz = -Math.cos(ang); const uphill = -(dx * (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + dz * (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2); target *= Math.max(0.55, Math.min(1.25, 1 + uphill * 0.18)); vel.x += (dx * target - vel.x) * Math.min(1, accel * dt); vel.z += (dz * target - vel.z) * Math.min(1, accel * dt); yaw = Math.atan2(vel.x, vel.z); }
       else { const fr = grounded ? (ice ? 0.6 : 12) : 1.5; vel.x -= vel.x * Math.min(1, fr * dt); vel.z -= vel.z * Math.min(1, fr * dt); }
       if (Math.abs(slope) > 1.1 && grounded) { const gx = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2, gz = (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2; vel.x -= gx * 6 * dt; vel.z -= gz * 6 * dt; } // steep slopes slide
       if (dash > 0) { dash -= dt; vel.x += Math.sin(yaw) * 60 * dt * 10; vel.z += Math.cos(yaw) * 60 * dt * 10; vy = Math.max(vy, 0); }
       if (grounded) { coyote = 0.12; glide = Math.min(1, glide + dt * 0.8); jumpsLeft = 2; } else coyote -= dt;
-      if (jumpBuf > 0 && (coyote > 0 || jumpsLeft > 0)) { if (coyote > 0) { vy = 13; coyote = 0; jumpsLeft = 1; } else { vy = 12; jumpsLeft--; for (let i = 0; i < 6; i++) spawnTrail(pos); } jumpBuf = 0; grounded = false; squash = 1.35; audio.sfx('jump'); }
-      if (keys.has(' ') && !grounded && vy < 0 && glide > 0) { vy = Math.max(vy, -3.2); glide = Math.max(0, glide - dt * 0.35); }
+      if (jumpBuf > 0 && (coyote > 0 || jumpsLeft > 0)) { if (coyote > 0) { vy = 13 * mech().jump; coyote = 0; jumpsLeft = 1; } else { vy = 12 * mech().jump; jumpsLeft--; for (let i = 0; i < 6; i++) spawnTrail(pos); } jumpBuf = 0; grounded = false; squash = 1.35; audio.sfx('jump'); }
+      if (keys.has(' ') && !grounded && vy < 0 && glide > 0) { vy = Math.max(vy, -3.2); glide = Math.max(0, glide - dt * 0.35 / mech().glide); }
     } else { vel.x *= 0.85; vel.z *= 0.85; }
-    if (sledOn) { const gx = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2, gz = (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2; vel.x -= gx * 14 * dt; vel.z -= gz * 14 * dt; }
+    if (sledOn) { const gx = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2, gz = (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2; vel.x -= gx * 14 * mech().sled * dt; vel.z -= gz * 14 * mech().sled * dt; }
     pos.x += vel.x * dt; pos.z += vel.z * dt; { const hitc = world.resolve(pos, 0.9); if (hitc) { const into = vel.x * hitc.nx + vel.z * hitc.nz; if (into < 0) { vel.x -= hitc.nx * into; vel.z -= hitc.nz * into; } climbCd -= dt; if (!grounded && vy < 2 && jumpBuf > 0 && climbCd <= 0) { vy = 12; vel.x += hitc.nx * 8; vel.z += hitc.nz * 8; jumpBuf = 0; climbCd = 0.25; audio.sfx('jump'); toast('Wall jump!'); } } } pos.x = Math.max(2, Math.min(WORLD_SIZE - 2, pos.x)); pos.z = Math.max(2, Math.min(WORLD_SIZE - 2, pos.z));
-    vy -= 32 * dt; pos.y += vy * dt; const gh = heightAt(pos.x, pos.z); wasGrounded = grounded; if (pos.y <= gh) { if (!wasGrounded && vy < -12) { shake = Math.min(0.5, -vy * 0.015); audio.sfx('land'); squash = 0.7; } pos.y = gh; vy = 0; grounded = true; } else if (pos.y > gh + 0.3) grounded = false;
+    vy -= 32 * mech().gravity * dt; pos.y += vy * dt; const gh = heightAt(pos.x, pos.z); wasGrounded = grounded; if (pos.y <= gh) { if (!wasGrounded && vy < -12) { shake = Math.min(0.5, -vy * 0.015); audio.sfx('land'); squash = 0.7; } pos.y = gh; vy = 0; grounded = true; } else if (pos.y > gh + 0.3) grounded = false;
     const sp = Math.hypot(vel.x, vel.z); if (grounded && sp > 3) { stepT -= dt * sp; if (stepT <= 0) { stepT = 5; audio.footstep(sp, biome); if (sp > 12) spawnTrail(pos); } bobT += dt * sp * 0.8; }
     squash += (1 - squash) * Math.min(1, dt * 9); player.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
     player.position.copy(pos); { const gy = plant(player, pos.x, pos.z, yaw, dt, grounded ? (sledOn ? 1 : 0.8) : 0); if (grounded) player.position.y = Math.max(pos.y, gy); } player.rotation.y = yaw + (wave > 1.5 ? clock * 10 : 0); const gp: Pose = { speed: sp, grounded, vy, wave, glide: keys.has(' ') && !grounded && vy < 0 && glide > 0, merry: save.merry, dash: dash > 0, talking: inDialog, t: clock, dt }; grumble.update(gp);
     { const dx = pos.x - pickle.position.x, dz = pos.z - pickle.position.z, d = Math.hypot(dx, dz); const ox = pickle.position.x, oz = pickle.position.z; const want = d > 4 ? Math.min(d - 3.5, (d > 14 ? 20 : 12) * dt) : 0; if (want > 0) { pickle.position.x += dx / d * want; pickle.position.z += dz / d * want; } if (d > 45) { pickle.position.x = pos.x - 3; pickle.position.z = pos.z - 3; } pickle.position.y = plant(pickle, pickle.position.x, pickle.position.z, pickle.rotation.y, dt, 1, 0.6, 0.45); const js = Math.hypot(pickle.position.x - ox, pickle.position.z - oz) / Math.max(dt, 0.001); const tgt = js > 1 ? Math.atan2(pickle.position.x - ox, pickle.position.z - oz) : Math.atan2(dx, dz); let da = tgt - pickle.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); pickle.rotation.y += da * Math.min(1, dt * 8); jaxRig.update({ speed: js, grounded: true, vy: 0, wave: sniffT > 0 ? 1 : 0, glide: false, merry: save.merry, dash: false, talking: false, t: clock, dt }); }
+    if (sc && sc.region !== curRegion) { curRegion = sc.region; atmo.setRegion(sc.region); toast(`${sc.regionName}: ${mech().desc}`); }
     if (sc && sc.id !== lastScene) { lastScene = sc.id; audio.setBiome(sc.biome); if (!save.visited.includes(sc.id)) { save.visited.push(sc.id); toast(`${sc.regionName}: ${sc.name}`); checkProgress(); persist(); } (scene.fog as THREE.FogExp2).density = { clear: 0.0018, snow: 0.003, blizzard: 0.009, fog: 0.012 }[sc.weather]; audio.setWind(sc.weather === 'blizzard' ? 1 : sc.weather === 'snow' ? 0.4 : 0.15); }
     if (sc && npcScene !== sc.id) { npcScene = sc.id; disposeTree(npcGroup); npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs)), gfx.sprite); }
     updateNpcs(npcs, dt, pos, reduced);
     { const tg = objectiveTarget(); const far = tg ? Math.hypot(tg.x - pos.x, tg.z - pos.z) : 0; const on = !!tg && far > 6 && !inMG && !save.settings.reducedMotion; beam.visible = beamRing.visible = on; if (tg && on) { beam.position.set(tg.x, tg.y + 80, tg.z); beam.scale.set(1 + Math.sin(clock * 3) * 0.12, 1, 1 + Math.sin(clock * 3) * 0.12); beamRing.position.set(tg.x, tg.y + 0.6 + Math.sin(clock * 2) * 0.3, tg.z); beamRing.scale.setScalar(1 + (clock % 1.5) * 0.25); (beamRing.material as THREE.MeshBasicMaterial).opacity = 0.7 - (clock % 1.5) * 0.4; } }
-    chal.update(dt, sc?.id ?? -1, clock); idleT = (vel.length() > 0.5 || inDialog || keys.size) ? 0 : idleT + dt; if (idleT > 45 && !paused) { idleT = 0; objectiveHint(); } hintT += dt; if (hintT > 0.3) { hintT = 0; tutorialStep(); } particles.update(dt); if (sc) lastBiome = sc.biome; if (sledOn && !(sc && ['lake', 'peak', 'forest', 'meadow'].includes(sc.biome))) sledOn = false;
+    if (mech().wind && !inDialog) { const w = Math.sin(clock * 0.45) * Math.sin(clock * 0.17 + 1); vel.x += w * 3.2 * dt * (grounded ? 1 : 1.6); }
+    boostT = Math.max(0, boostT - dt); if (sc) { const ch = world.chunks.get(sc.id); if (ch) for (const b of ch.boosts) if (Math.abs(b.y - (pos.y + 1.5)) < 5 && Math.hypot(b.x - pos.x, b.z - pos.z) < 3.4 && boostT < 1.2) { boostT = 2.2; particles.burst(b, 0xffd35a, 18); audio.sfx('dash'); buzz(20); } }
+    chal.update(dt, sc?.id ?? -1, clock); idleT = (vel.length() > 0.5 || inDialog || keys.size) ? 0 : idleT + dt; if (idleT > 45 && !paused) { idleT = 0; objectiveHint(); } pacingTick(dt); hintT += dt; if (hintT > 0.3) { hintT = 0; tutorialStep(); } particles.update(dt); if (sc) lastBiome = sc.biome; if (sledOn && !(sc && ['lake', 'peak', 'forest', 'meadow'].includes(sc.biome))) sledOn = false;
     world.update(pos.x, pos.z, collected, gfx.id === 'super' || gfx.id === 'ultra' ? 1 : 2); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
     const near = world.nearest(pos, 7); for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken && i.pos.distanceTo(pos) < 2.6) collectStar(i);

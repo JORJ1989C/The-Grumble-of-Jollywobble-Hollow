@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export class Atmosphere {
   dome: THREE.Mesh; moon: THREE.Mesh; aurora: THREE.Mesh; fireflies: THREE.Points; glitter: THREE.Points; smoke: THREE.Points; twinkle: THREE.Points;
   private ffPos: Float32Array; private smPos: Float32Array; private glPos: Float32Array; private time = 0.18; // 0..1 day fraction, start at dusk
+  tint = new THREE.Color(0x6aa8ff); tintGoal = new THREE.Color(0x6aa8ff);
+  setRegion(i: number) { this.tintGoal.setHex([0x6aa8ff, 0x3f9a5a, 0xff7aa8, 0xffb04a, 0xf2a03a, 0x4ad8e8, 0xd8a03a, 0xb7c8ff, 0x9a6adf, 0xff6a6a][i % 10]); }
   constructor(private scene: THREE.Scene, private hemi: THREE.HemisphereLight, private sun: THREE.DirectionalLight, pf: number) {
     const sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color(0x0b1030) }, mid: { value: new THREE.Color(0x2a3c7a) }, bot: { value: new THREE.Color(0xffa36b) } },
       vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -27,6 +29,7 @@ export class Atmosphere {
     const ang = this.time * Math.PI * 2; const dayness = Math.max(0, Math.sin(ang - 0.4)); const n = 1 - dayness; // 0 day, 1 night
     const u = (this.dome.material as THREE.ShaderMaterial).uniforms; const dusk = Math.max(0, 1 - Math.abs(dayness - 0.12) * 6);
     u.top.value.setHex(0x0b1030).lerp(new THREE.Color(0x4a8ad8), dayness); u.mid.value.setHex(0x1c2a6a).lerp(new THREE.Color(0x9ac8ff), dayness); u.bot.value.setHex(0x2a3c7a).lerp(new THREE.Color(0xffa36b), dusk).lerp(new THREE.Color(0xdfeeff), dayness * 0.7);
+    this.tint.lerp(this.tintGoal, Math.min(1, dt * 0.6)); u.top.value.lerp(this.tint, 0.22); u.mid.value.lerp(this.tint, 0.3 * (0.4 + dayness * 0.6)); u.bot.value.lerp(this.tint, 0.18);
     this.dome.position.copy(p); this.hemi.intensity = 0.8 + dayness * 1.0; this.sun.intensity = 0.5 + dayness * 2.0; this.sun.color.setHex(0xffe2b0).lerp(new THREE.Color(0xff9a5a), dusk);
     const fog = this.scene.fog as THREE.FogExp2; fog.color.copy(u.mid.value);
     this.moon.position.set(p.x - 300 * Math.cos(ang), 200 + 160 * Math.sin(ang + Math.PI), p.z - 380); (this.moon.material as THREE.MeshBasicMaterial).opacity = 1; this.moon.visible = n > 0.35;
