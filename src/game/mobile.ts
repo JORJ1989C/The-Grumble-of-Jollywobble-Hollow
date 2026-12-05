@@ -31,9 +31,10 @@ export function initMobile(h: MobileHooks) {
   function showMgPad(id: string) {
     pad.innerHTML = ''; if (!enabled) return; const L = document.createElement('div'), Rr = document.createElement('div'); L.className = 'padL'; Rr.className = 'padR';
     const hold = (label: string, k: string, code?: string, cls = '') => btn(label, 'pad ' + cls, () => key('keydown', k, code), () => key('keyup', k, code));
-    if (id === 'stardash' || id === 'slalom') L.append(hold('◀', 'ArrowLeft'), hold('▶', 'ArrowRight'));
-    else if (id === 'carol') { L.append(hold('◀', 'ArrowLeft'), hold('▼', 'ArrowDown')); Rr.append(hold('▲', 'ArrowUp'), hold('▶', 'ArrowRight')); }
-    else if (id === 'cookie' || id === 'stacker' || id === 'fishing') Rr.append(hold(id === 'fishing' ? 'HOLD' : 'TAP', ' ', 'Space', 'wide'));
+    if (['stardash', 'slalom', 'catcher', 'balance', 'sort', 'rope'].includes(id)) L.append(hold('◀', 'ArrowLeft'), hold('▶', 'ArrowRight'));
+    else if (id === 'dodge') L.append(hold('▲', 'ArrowUp'), hold('▼', 'ArrowDown'));
+    else if (id === 'carol' || id === 'maze') { L.append(hold('◀', 'ArrowLeft'), hold('▼', 'ArrowDown')); Rr.append(hold('▲', 'ArrowUp'), hold('▶', 'ArrowRight')); }
+    else if (['cookie', 'stacker', 'fishing', 'cocoa', 'reaction'].includes(id)) Rr.append(hold(id === 'fishing' || id === 'cocoa' ? 'HOLD' : 'TAP', ' ', 'Space', 'wide'));
     else if (id === 'wrap') { L.append(hold('R', 'r', 'KeyR', 'red'), hold('G', 'g', 'KeyG', 'grn')); Rr.append(hold('Y', 'y', 'KeyY', 'yel'), hold('B', 'b', 'KeyB', 'blu')); }
     const mid = document.createElement('div'); mid.className = 'padM'; mid.append(btn('START', 'chip', () => key('keydown', 'Enter', 'Enter')), btn('QUIT', 'chip red', () => key('keydown', 'Escape', 'Escape')));
     pad.append(L, mid, Rr); pad.style.display = 'flex'; root.style.display = 'none';

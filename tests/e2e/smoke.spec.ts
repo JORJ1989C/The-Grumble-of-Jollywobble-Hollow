@@ -28,10 +28,11 @@ test('all 10 regions load without errors and stay inside the draw-call budget', 
   expect(errs).toEqual([]);
 });
 
-test('every minigame opens and quits cleanly', async ({ page }) => {
+test('every one of the 25 minigames opens, runs and quits cleanly', async ({ page }) => {
+  test.setTimeout(420000);
   const errs: string[] = []; await start(page, errs);
-  for (const id of ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap']) {
-    await page.evaluate(i => (window as any).__mg(i), id); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  for (const id of ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap', 'whack', 'match', 'catcher', 'balance', 'maze', 'pop', 'lights', 'dodge', 'ttt', 'slide', 'rhyme', 'cocoa', 'rope', 'reaction', 'sort']) {
+    await page.evaluate(i => (window as any).__mg(i), id); await page.keyboard.press('Enter'); await page.waitForTimeout(250); await page.keyboard.press('Space'); await page.mouse.click(400, 300); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   }
   expect(errs).toEqual([]);
 });

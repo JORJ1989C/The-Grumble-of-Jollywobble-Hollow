@@ -1,20 +1,20 @@
 // 100 authored scene definitions: 10 regions x 10 scenes. Each scene has its own hook, props and activity.
 export type Biome = 'peak' | 'woods' | 'marsh' | 'square' | 'workshop' | 'lake' | 'hills' | 'docks' | 'caves' | 'heights';
-export type MiniGameId = 'snowball' | 'stardash' | 'carol' | 'cookie' | 'chimes' | 'stacker' | 'fishing' | 'slalom' | 'lanterns' | 'wrap' | 'none';
+export type MiniGameId = 'snowball' | 'stardash' | 'carol' | 'cookie' | 'chimes' | 'stacker' | 'fishing' | 'slalom' | 'lanterns' | 'wrap' | 'whack' | 'match' | 'catcher' | 'balance' | 'maze' | 'pop' | 'lights' | 'dodge' | 'ttt' | 'slide' | 'rhyme' | 'cocoa' | 'rope' | 'reaction' | 'sort' | 'none';
 export interface SceneDef {
   id: number; region: number; regionName: string; biome: Biome; name: string;
   gx: number; gz: number; seed: number; hook: string; minigame: MiniGameId;
   difficulty: number; props: number; weather: 'clear' | 'snow' | 'blizzard' | 'fog';
   act: number; stars: number; rhyme: string;
 }
-export const MG_TITLES: Record<string, string> = { snowball: 'Snowball Alley', stardash: 'Star Dash', carol: 'Carol Duel', cookie: 'Cookie Rush', chimes: 'Chime Memory', stacker: 'Snowman Stacker', fishing: 'Tassel-Trout Fishing', slalom: 'Sled Slalom', lanterns: 'Lantern Lighting', wrap: 'Gift Wrap Rush' };
+export const MG_TITLES: Record<string, string> = { snowball: 'Snowball Alley', stardash: 'Star Dash', carol: 'Carol Duel', cookie: 'Cookie Rush', chimes: 'Chime Memory', stacker: 'Snowman Stacker', fishing: 'Tassel-Trout Fishing', slalom: 'Sled Slalom', lanterns: 'Lantern Lighting', wrap: 'Gift Wrap Rush', whack: 'Snow-Gopher Whack', match: 'Memory Match', catcher: 'Cookie Catch', balance: 'Plank Balance', maze: 'Snow Maze', pop: 'Ornament Pop', lights: 'String Lights', dodge: 'Reindeer Dodge', ttt: 'Tic-Tac-Toe', slide: 'Sliding Gifts', rhyme: 'Rhyme Words', cocoa: 'Hot Cocoa Pour', rope: 'Rope Climb', reaction: 'Reaction Lights', sort: 'Present Sort' };
 export const CELL = 140;
 export const GRID = 10;
 
 import regionsJson from './regions.json';
 export const REGIONS = regionsJson as unknown as { name: string; biome: Biome; scenes: [string, string][]; rhyme: string }[];
 
-const MG_CYCLE: MiniGameId[] = ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap'];
+const MG_CYCLE: MiniGameId[] = ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap', 'whack', 'match', 'catcher', 'balance', 'maze', 'pop', 'lights', 'dodge', 'ttt', 'slide', 'rhyme', 'cocoa', 'rope', 'reaction', 'sort'];
 const WEATHER: SceneDef['weather'][] = ['snow', 'clear', 'snow', 'blizzard', 'fog'];
 
 /** Deterministic PRNG */

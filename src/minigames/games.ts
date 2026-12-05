@@ -2,6 +2,7 @@ import type { MiniGame } from './types';
 import { audio } from '../game/audio';
 import { fx } from './fx';
 import { chimes, stacker, fishing, slalom, lanterns, wrap } from './games2';
+import { whack, match, catcher, balance, maze, pop, lights, dodge, ttt, slide, rhyme, cocoa, rope, reaction, sort } from './games3';
 const R = Math.random;
 
 export const snowball: MiniGame = {
@@ -67,5 +68,5 @@ export const cookie: MiniGame = {
   },
 };
 function withFx(g: MiniGame): MiniGame { return { ...g, run(c, w, h, d, keys, done) { const r = g.run(c, w, h, d, keys, done); let last = performance.now(); return { ...r, draw() { const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; fx.begin(c); r.draw(); fx.end(c, w, h, dt); } }; } }; }
-const RAW: Record<string, MiniGame> = { snowball, stardash, carol, cookie, chimes, stacker, fishing, slalom, lanterns, wrap };
+const RAW: Record<string, MiniGame> = { snowball, stardash, carol, cookie, chimes, stacker, fishing, slalom, lanterns, wrap, whack, match, catcher, balance, maze, pop, lights, dodge, ttt, slide, rhyme, cocoa, rope, reaction, sort };
 export const MINIGAMES: Record<string, MiniGame> = Object.fromEntries(Object.entries(RAW).map(([k, g]) => [k, withFx(g)]));
