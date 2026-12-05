@@ -29,7 +29,7 @@ export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1
     const name = NAMES[Math.floor(r() * NAMES.length)]; const line = COUPLETS[Math.floor(r() * COUPLETS.length)];
     out.push({ mesh: g, name: `Wobbler ${name}`, line: `${line}\n\n(${s.name}: ${s.hook})`, home: g.position.clone(), t: r() * 10, speed: 0.4 + r() * 0.6 });
   }
-  const n = Math.min(2, Math.max(1, Math.round(count / 3)));
+  const n = s.focus === 'story' ? 2 : 1; void count;
   for (let k = 0; k < n; k++) {
     const sp = CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp, D); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
     g.position.set(x, heightAt(x, z), z); parent.add(g);

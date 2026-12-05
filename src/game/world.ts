@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL, GRID, SCENES, mulberry32, type SceneDef, type Biome } from '../data/scenes';
+import { CELL, GRID, SCENES, hasChallenge, mulberry32, type SceneDef, type Biome } from '../data/scenes';
 import { decorate } from './decor';
 import { addClutter } from './detail';
 import { getGfx, type Gfx } from './graphics';
@@ -60,7 +60,7 @@ export class World {
     if (scene.minigame !== 'none') mk('minigame', ox + CELL / 2 + 10, oz + CELL / 2 + 10, 0xff4f78, `mg-${scene.id}`, 2.2);
     mk('story', ox + CELL / 2, oz + CELL / 2 - 12, 0x6bff9e, `story-${scene.id}`, 1.8);
     if (scene.id % 10 === 5) { mk('secret', ox + 20 + rnd() * (CELL - 40), oz + 20 + rnd() * (CELL - 40), 0xffd35a, `secret-${scene.region}`, 1.6); items[items.length - 1].mesh.visible = false; }
-    mk('challenge', ox + CELL / 2 - 12, oz + CELL / 2 + 12, 0x4aa8ff, `ch-${scene.id}`, 2);
+    if (hasChallenge(scene)) mk('challenge', ox + CELL / 2 - 12, oz + CELL / 2 + 12, 0x4aa8ff, `ch-${scene.id}`, 2);
     for (let i = 0; i < scene.stars; i++) mk('star', ox + 15 + rnd() * (CELL - 30), oz + 15 + rnd() * (CELL - 30), 0xffd35a, `star-${scene.id}-${i}`, 0.9);
     const spinners = decorate(g, scene, rnd, this.quality * (far ? 0.4 : 1)); if (!far) addClutter(g, scene, rnd, this.gfx); this.root.add(g); return { group: g, scene, items, spinners, colliders, landmark: new THREE.Vector3(lx, ly + 6, lz) };
   }

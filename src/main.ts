@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { SCENES, CELL, sceneAt, MG_TITLES, type SceneDef } from './data/scenes';
+import { SCENES, CELL, sceneAt, MG_TITLES, hasChallenge, type SceneDef } from './data/scenes';
 import { ACTS, BEATS, endingFor } from './data/story';
 import { World, heightAt, WORLD_SIZE } from './game/world';
 import { audio } from './game/audio';
@@ -23,7 +23,7 @@ import { Particles } from './game/particles';
 import { setLang } from './game/i18n';
 import { plant } from './game/ground';
 import { installUiExtras } from './game/uiextras';
-import { Challenges, checkPhoto } from './game/challenges';
+import { Challenges, checkPhoto, cardName } from './game/challenges';
 import { SHOP } from './game/progress';
 import { initMobile, isTouchEnabled } from './game/mobile';
 import { createGrumble, createJax, type Pose } from './game/characters';
@@ -102,7 +102,7 @@ const openPanel = (name: string) => {
 };
 function nextSteps(): string[] {
   const out: string[] = []; const nb = BEATS.find(b => !save.beats.includes(b.id)); if (nb) out.push(`Story: go to ${SCENES[nb.scene].name} (${SCENES[nb.scene].regionName}). Follow the gold beam.`); else out.push('Story complete! Collect every Glimmer Star.');
-  const sc = sceneAt(pos.x, pos.z); if (sc) { const here = save.stars.filter(i => Math.floor(i / 3) === sc.id).length; if (here < 3) out.push(`Here: find ${3 - here} more Glimmer Star${3 - here > 1 ? 's' : ''} (press B and Jax sniffs one out).`); else if (!save.challenges.includes('ch-' + sc.id)) out.push('Here: try the blue challenge beacon for coins and a card.'); else if ((save.medals['mg-' + sc.id] ?? 0) < 3) out.push(`Here: beat the ${MG_TITLES[sc.minigame]} for a better medal.`); else out.push('This scene is done. Try the next one!'); }
+  const sc = sceneAt(pos.x, pos.z); if (sc) { const here = save.stars.filter(i => Math.floor(i / 3) === sc.id).length; if (here < 3) out.push(`Here: find ${3 - here} more Glimmer Star${3 - here > 1 ? 's' : ''} (press B and Jax sniffs one out).`); else if (hasChallenge(sc) && !save.challenges.includes('ch-' + sc.id)) out.push('Here: try the blue challenge beacon for coins and a card.'); else if (sc.minigame !== 'none' && (save.medals['mg-' + sc.id] ?? 0) < 3) out.push(`Here: beat the ${MG_TITLES[sc.minigame]} for a better medal.`); else out.push('This scene is done. Try the next one!'); }
   out.push(`You have ${save.coins} coins. Esc → Shop for hats and scarves.`); return out.slice(0, 3);
 }
 function openPause() { UI.hidePanels(); UI2.showPause(save, { onChange: applySettings, onGfx: (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, onReset: () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, onHat: id => { save.hat = id; setHat(id); persist(); }, onResume: () => { UI.hidePanels(); paused = false; }, next: nextSteps, open: openPanel }); }
@@ -197,7 +197,7 @@ const syncTouch = () => { const on = isTouchEnabled(save.settings.touchControls)
 function hud() {
   const stars = save.stars.length; const sc = sceneAt(pos.x, pos.z); const total = SCENES.length; const m = Math.floor(save.playSeconds / 60), s = Math.floor(save.playSeconds % 60);
   $('stats').textContent = `★ ${stars}/${total * 3}   ● ${save.coins}   Scenes ${save.visited.length}/${total}   ⏱ ${m}:${String(s).padStart(2, '0')}`;
-  { const here = sc ? save.stars.filter(i => Math.floor(i / 3) === sc.id).length : 0; $('region').textContent = sc ? `${sc.regionName} — ${sc.name}  ·  ★ ${here}/3 ${save.challenges.includes('ch-' + sc.id) ? '· ✔ challenge' : ''}` : 'Beyond the Hollow'; }
+  { const here = sc ? save.stars.filter(i => Math.floor(i / 3) === sc.id).length : 0; $('region').textContent = sc ? `${sc.regionName} — ${sc.name}  ·  ★ ${here}/3 ${hasChallenge(sc) && save.challenges.includes('ch-' + sc.id) ? '· ✔ challenge' : ''}` : 'Beyond the Hollow'; }
   const next = BEATS.find(b => !save.beats.includes(b.id)); $('quest').textContent = next ? `${ACTS[next.act - 1]} → head to ${SCENES[next.scene].name} (${SCENES[next.scene].regionName})` : 'Story complete! Collect every Glimmer Star.';
   $('meter').textContent = `Merry ${save.merry} · Mischief ${save.mischief}`;
   const tgt = sniffT > 0 && sniff ? sniff : next ? new THREE.Vector3(SCENES[next.scene].gx * CELL + CELL / 2, 0, SCENES[next.scene].gz * CELL + CELL / 2) : null;
@@ -218,6 +218,7 @@ function checkProgress() {
   if (changed) persist(); void ACHIEVEMENTS;
 }
 function collectStar(it: { id: string; mesh: THREE.Object3D; taken?: boolean; scene: SceneDef }) { it.taken = true; it.mesh.visible = false; const [, sid, n] = it.id.split('-'); save.stars.push(parseInt(sid) * 3 + parseInt(n)); collected.add(it.id); audio.sfx('star'); particles.burst(it.mesh.position, 0xffd35a, 22); buzz(25); const got = save.stars.filter(i => Math.floor(i / 3) === it.scene.id).length; toast(got === 3 ? `All 3 stars in ${it.scene.name}!` : `Glimmer Star ${got}/3 here`); checkProgress(); persist(); }
+function grantCard(sid: number) { const cn = cardName(sid); if (!save.cards.includes(cn)) { save.cards.push(cn); toast(`New card: ${cn}`); } }
 function interact() {
   if (chal.active?.type === 'hotcold' && chal.dig()) return;
   const n = nearestNpc(5); const it = world.nearest(pos, 7);
@@ -227,6 +228,7 @@ function interact() {
   if (it.kind === 'secret') { doSecret(it); return; }
   if (it.kind === 'challenge') { if (chal.active) chal.cancel('Challenge cancelled'); else chal.start(it.scene); return; }
   if (it.kind === 'story') {
+    if (it.scene.focus === 'story') grantCard(it.scene.id);
     const beat = BEATS.find(b => b.scene === it.scene.id && !save.beats.includes(b.id));
     if (beat) { const prereq = BEATS.filter(b => b.scene < beat.scene && !save.beats.includes(b.id)); if (prereq.length > 2) { say('Narrator', [`Not yet, Grumble. The story still has ${prereq.length} earlier chapters to visit.`, ACTS[prereq[0].act - 1] + ' awaits.']); return; }
       afterDialog = () => { save.beats.push(beat.id); save.mischief += beat.mischief ?? 0; save.merry += beat.merry ?? 0; if (beat.id === 'feast') finale(); checkProgress(); persist(); }; say(beat.speaker, beat.lines); }
@@ -275,7 +277,7 @@ async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
 function endMG(id: string, th: [number, number, number], score: number, itemId: string) {
   clearMgPrompt();
   mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
-  const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; let earned = 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; earned = (m - best) * 3; save.coins += earned; particles.confetti(pos); } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
+  const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; let earned = 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; earned = (m - best) * 3; save.coins += earned; particles.confetti(pos); } if (m === 3) { const sid = parseInt(itemId.split('-')[1]); if (!Number.isNaN(sid)) { const cn = cardName(sid); if (!save.cards.includes(cn)) { save.cards.push(cn); toast(`New card: ${cn}`); } } } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
   const nxt = m >= 3 ? 'You have the top medal here!' : `Need ${th[Math.min(2, m)]} for the ${['bronze', 'silver', 'gold'][m]} medal.`;
   say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} ${nxt}`, earned ? `+${earned} coins (total ${save.coins}). Spend them in the shop (Esc → Shop).` : 'Medals pay coins the first time you earn them.']); void id; const again = lastMG; afterDialog = () => { if (again) void startMG(again.sc, again.it, true); }; checkProgress(); persist();
 }
