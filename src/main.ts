@@ -22,6 +22,7 @@ import { ACTIONS, keyOf } from './game/keys';
 import { Particles } from './game/particles';
 import { setLang } from './game/i18n';
 import { CAST } from './game/cast';
+import { createStylePass, swayTime, updateWindows, Puffs } from './game/cozy';
 import { plant } from './game/ground';
 import { installUiExtras } from './game/uiextras';
 import { Challenges, checkPhoto, cardName } from './game/challenges';
@@ -44,10 +45,10 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ctxLost =
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14204f); scene.fog = new THREE.FogExp2(0x2a3c7a, 0.003);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.5, gfx.far);
-const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6a5a88, 1.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe2b0, 2.1); sun.position.set(-80, 120, 60); sun.castShadow = gfx.shadows; sun.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
-const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), gfx.bloom, 0.6, 0.85); if (gfx.bloom > 0) composer.addPass(bloom); composer.addPass(new OutputPass());
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x9a7a78, 1.55); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b0, 2.1); sun.position.set(-80, 120, 60); sun.castShadow = gfx.shadows; sun.shadow.radius = 4; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6; sun.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), gfx.bloom, 0.6, 0.85); if (gfx.bloom > 0) composer.addPass(bloom); const stylePass = createStylePass(gfx.outline ? 0.5 : 0.0); if (gfx.bloom > 0) composer.addPass(stylePass); composer.addPass(new OutputPass());
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setSize(w, h); stylePass.uniforms.res.value.set(w * pr, h * pr); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); window.visualViewport?.addEventListener('resize', resize); resize();
 const atmo = new Atmosphere(scene, hemi, sun, gfx.particles);
 // twinkling stars
@@ -137,6 +138,21 @@ function objectiveTarget(): THREE.Vector3 | null {
   return new THREE.Vector3(sc2.gx * CELL + CELL / 2, heightAt(sc2.gx * CELL + CELL / 2, sc2.gz * CELL + CELL / 2), sc2.gz * CELL + CELL / 2);
 }
 const chal = new Challenges(chCtx);
+const smoke = new Puffs(scene, 90, 0xd8d8e0, 2.4, 3.6, 0.32), breath = new Puffs(scene, 30, 0xffffff, 0.55, 1.1, 0.4);
+const fireLight = new THREE.PointLight(0xff8a2a, 0, 38, 1.6); scene.add(fireLight); let smokeT = 0, breathT = 0;
+function cozyUpdate(dt: number, sc: SceneDef | undefined, sp: number) {
+  swayTime.value = clock; updateWindows(atmo.night); stylePass.uniforms.time.value = clock % 100;
+  smokeT -= dt; if (smokeT <= 0) { smokeT = 0.28; for (const c of world.chunks.values()) if (c.chimney && Math.abs(c.scene.gx - Math.floor(pos.x / CELL)) <= 1 && Math.abs(c.scene.gz - Math.floor(pos.z / CELL)) <= 1) smoke.emit(c.chimney.x, c.chimney.y, c.chimney.z, 0.5, 0.2); }
+  breathT -= dt; if (breathT <= 0 && sc && sp < 6 && sc.weather !== 'clear') { breathT = 2.4; const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); breath.emit(pos.x + f.x * 0.9, pos.y + 2.7, pos.z + f.z * 0.9, f.x * 0.9, f.z * 0.9); }
+  smoke.update(dt); breath.update(dt);
+  const h = sc ? world.chunks.get(sc.id)?.hearth : undefined; const hd = h ? Math.hypot(h.x - pos.x, h.z - pos.z) : 1e9;
+  if (h && hd < 42) { fireLight.position.set(h.x, h.y + 3, h.z); fireLight.intensity = (1 - hd / 42) * (28 + Math.sin(clock * 11) * 5 + Math.sin(clock * 23) * 3); audio.crackle(dt, 1 - hd / 42); } else fireLight.intensity = 0;
+}
+function restAtHearth(it: { scene: SceneDef }) {
+  const key = 'rest:' + it.scene.id; const first = !save.npcStage[key]; save.npcStage[key] = 1; atmo.setTime(0.52); vel.set(0, 0, 0); wave = 2.4; particles.confetti(pos);
+  if (first) { save.merry += 1; save.coins += 2; }
+  say('Cozy fire', ['You sit by the crackling fire. Jax curls up against your boots.', 'Hot cocoa, warm light, falling snow. The whole sky turns to golden hour.', first ? 'Rested and happy: +1 Merry, +2 coins.' : 'It is just as cozy the second time.']); persist();
+}
 let idleT = 0, hintT = 0;
 const TUT: { id: string; text: (t: boolean) => string; done: () => boolean }[] = [
   { id: 'move', text: t => t ? 'Drag the left stick to walk around' : 'Walk with W A S D or the arrow keys', done: () => vel.length() > 2 },
@@ -263,6 +279,7 @@ function interact() {
   if (!it) { const nb = BEATS.find(x => !save.beats.includes(x.id)); return toast(nb ? `Nothing to use here. Follow the gold beam to ${SCENES[nb.scene].name}, or look for glowing pads and stars.` : 'Nothing to use here. Look for glowing pads, stars and blue challenge beacons.'); }
   if (it.kind === 'star') { collectStar(it); return; }
   if (it.kind === 'secret') { doSecret(it); return; }
+  if (it.kind === 'hearth') { restAtHearth(it); return; }
   if (it.kind === 'challenge') { if (chal.active) chal.cancel('Challenge cancelled'); else chal.start(it.scene); return; }
   if (it.kind === 'story') {
     if (it.scene.focus === 'story') grantCard(it.scene.id);
@@ -364,11 +381,12 @@ function frame(now: number) {
     { const tg = objectiveTarget(); const far = tg ? Math.hypot(tg.x - pos.x, tg.z - pos.z) : 0; const on = !!tg && far > 6 && !inMG && !save.settings.reducedMotion; beam.visible = beamRing.visible = on; if (tg && on) { beam.position.set(tg.x, tg.y + 80, tg.z); beam.scale.set(1 + Math.sin(clock * 3) * 0.12, 1, 1 + Math.sin(clock * 3) * 0.12); beamRing.position.set(tg.x, tg.y + 0.6 + Math.sin(clock * 2) * 0.3, tg.z); beamRing.scale.setScalar(1 + (clock % 1.5) * 0.25); (beamRing.material as THREE.MeshBasicMaterial).opacity = 0.7 - (clock % 1.5) * 0.4; } }
     if (mech().wind && !inDialog) { const w = Math.sin(clock * 0.45) * Math.sin(clock * 0.17 + 1); vel.x += w * 3.2 * dt * (grounded ? 1 : 1.6); }
     boostT = Math.max(0, boostT - dt); if (sc) { const ch = world.chunks.get(sc.id); if (ch) for (const b of ch.boosts) if (Math.abs(b.y - (pos.y + 1.5)) < 5 && Math.hypot(b.x - pos.x, b.z - pos.z) < 3.4 && boostT < 1.2) { boostT = 2.2; particles.burst(b, 0xffd35a, 18); audio.sfx('dash'); buzz(20); } }
+    cozyUpdate(dt, sc, Math.hypot(vel.x, vel.z));
     chal.update(dt, sc?.id ?? -1, clock); idleT = (vel.length() > 0.5 || inDialog || keys.size) ? 0 : idleT + dt; if (idleT > 45 && !paused) { idleT = 0; objectiveHint(); } pacingTick(dt); hintT += dt; if (hintT > 0.3) { hintT = 0; tutorialStep(); } particles.update(dt); if (sc) lastBiome = sc.biome; if (sledOn && !(sc && ['lake', 'peak', 'forest', 'meadow'].includes(sc.biome))) sledOn = false;
     world.update(pos.x, pos.z, collected, gfx.id === 'super' || gfx.id === 'ultra' ? 1 : 2); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
     const near = world.nearest(pos, 7); for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken && i.pos.distanceTo(pos) < 2.6) collectStar(i);
-    const nn = nearestNpc(5); if (!inDialog) $('help').textContent = chal.hud() ?? (nn ? `[E] Chat with ${nn.name}` : near ? `[E] ${near.kind === 'star' ? 'Grab star' : near.kind === 'minigame' ? 'Play ' + MG_TITLES[near.scene.minigame] : near.kind === 'challenge' ? 'Start / stop challenge' : near.kind === 'secret' ? 'Open secret' : 'Talk / story'}` : (sledOn ? 'Sledding! X to stop · ' : '') + 'WASD move · Shift run · Space jump (x2) / glide · F dash · R snowball · B bark · H controls · Esc pause');
+    const nn = nearestNpc(5); if (!inDialog) $('help').textContent = chal.hud() ?? (nn ? `[E] Chat with ${nn.name}` : near ? `[E] ${near.kind === 'star' ? 'Grab star' : near.kind === 'minigame' ? 'Play ' + MG_TITLES[near.scene.minigame] : near.kind === 'challenge' ? 'Start / stop challenge' : near.kind === 'secret' ? 'Open secret' : near.kind === 'hearth' ? 'Sit by the fire'  : 'Talk / story'}` : (sledOn ? 'Sledding! X to stop · ' : '') + 'WASD move · Shift run · Space jump (x2) / glide · F dash · R snowball · B bark · H controls · Esc pause');
     // snowballs
     for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.life -= dt; b.v.y -= 20 * dt; b.m.position.addScaledVector(b.v, dt); const hit = b.m.position.y <= heightAt(b.m.position.x, b.m.position.z) || b.life <= 0; const npcHit = npcs.find(n => n.mesh.position.distanceTo(b.m.position) < 2.2); if (chal.onSnowball(b.m.position)) { audio.sfx('hit'); }
  if (hit || npcHit) { if (npcHit) { toast(`${npcHit.name} laughs: "Ha! A direct hit!"`); audio.sfx('splat'); } for (let k = 0; k < 4; k++) spawnTrail(b.m.position); scene.remove(b.m); (b.m.material as THREE.Material).dispose(); balls.splice(i, 1); } }
@@ -392,7 +410,7 @@ requestAnimationFrame(frame);
 async function begin(cont: boolean) {
   if (!cont) { save = emptySave(); rebuildCollected(); } pos.set(save.pos[0], heightAt(save.pos[0], save.pos[2]) + 1, save.pos[2]); $('title').style.display = 'none'; audio.start(); audio.startWind(); applySettings(); setHat(save.hat);
   const ld = $('loading'); ld.style.display = 'flex'; const bar = $('loadbar'); let total = 0, left = 1; do { left = world.update(pos.x, pos.z, collected, 1); total = Math.max(total, left + 1); bar.style.width = `${Math.round((1 - left / total) * 100)}%`; await new Promise(r => requestAnimationFrame(() => r(0))); } while (left > 0); ld.style.display = 'none'; started = true; void import('./minigames/games');
-  if (!cont) { afterDialog = () => { save.beats.push('wake'); persist(); toast('Press H any time for controls'); }; say('Narrator', BEATS[0].lines); } (window as any).__game = { save, pos, SCENES, renderer, world };
+  if (!cont) { afterDialog = () => { save.beats.push('wake'); persist(); toast('Press H any time for controls'); }; say('Narrator', BEATS[0].lines); } (window as any).__game = { save, pos, SCENES, renderer, world, atmo, setYaw: (y: number, p = 0.25, d = 14) => { camYaw = y; camPitch = p; camDist = d; } };
 }
 $('start').onclick = () => { void begin(false); }; { const s = loadSave(); if (s && s.beats.length + s.visited.length > 0) { ($('cont') as HTMLElement).style.display = ''; $('cont').onclick = () => { void begin(true); }; } }
 void WORLD_SIZE; void low;
