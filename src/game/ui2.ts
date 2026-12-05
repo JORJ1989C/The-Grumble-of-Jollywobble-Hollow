@@ -14,10 +14,11 @@ const hide = (el: HTMLElement) => { el.style.display = 'none'; };
 const closeBtn = (el: HTMLElement, label = t('close'), fn?: () => void) => { const b = document.createElement('button'); b.className = 'x-close'; b.textContent = label; b.onclick = () => { hide(el); fn?.(); }; el.appendChild(b); };
 const q = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export interface PauseHooks { onChange(): void; onGfx(id: string): void; onReset(): void; onHat(id: string): void; onResume(): void; open(name: 'options' | 'shop' | 'keys' | 'jukebox' | 'diag' | 'journal'): void }
+export interface PauseHooks { onChange(): void; onGfx(id: string): void; onReset(): void; onHat(id: string): void; onResume(): void; next?(): string[]; open(name: 'options' | 'shop' | 'keys' | 'jukebox' | 'diag' | 'journal'): void }
 export function showPause(s: SaveData, h: PauseHooks) {
   const el = panel('pause'); const st = s.settings; const hats = unlockedHats(s.stars.length, s.owned);
   el.innerHTML = `<h2>${t('paused')}</h2>
+  ${h.next ? `<h3>Next up</h3>${h.next().map(x => `<div class="row"><span>${x}</span></div>`).join('')}` : ''}
   <div class="row"><label>${t('graphics')}</label><select id="s-gfx">${GFX_ORDER.map(id => `<option value="${id}" ${getGfx(st.graphics).id === id ? 'selected' : ''}>${PRESETS[id].label}</option>`).join('')}</select></div>
   <div class="row"><label>${t('volume')}</label><input id="s-vol" type="range" min="0" max="1" step="0.05" value="${st.volume}" aria-label="${t('volume')}"></div>
   <div class="row"><label>${t('hat')}</label><select id="s-hat">${HATS.map(x => `<option value="${x.id}" ${s.hat === x.id ? 'selected' : ''} ${hats.includes(x) ? '' : 'disabled'}>${x.name}${hats.includes(x) ? '' : ' 🔒'}</option>`).join('')}</select></div>

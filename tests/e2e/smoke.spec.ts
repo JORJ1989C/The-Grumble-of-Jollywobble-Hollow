@@ -29,10 +29,21 @@ test('all 10 regions load without errors and stay inside the draw-call budget', 
 });
 
 test('every one of the 25 minigames opens, runs and quits cleanly', async ({ page }) => {
-  test.setTimeout(420000);
+  test.setTimeout(900000);
   const errs: string[] = []; await start(page, errs);
   for (const id of ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap', 'whack', 'match', 'catcher', 'balance', 'maze', 'pop', 'lights', 'dodge', 'ttt', 'slide', 'rhyme', 'cocoa', 'rope', 'reaction', 'sort']) {
-    await page.evaluate(i => (window as any).__mg(i), id); await page.keyboard.press('Enter'); await page.waitForTimeout(250); await page.keyboard.press('Space'); await page.mouse.click(400, 300); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    await page.evaluate(i => (window as any).__mg(i), id); await expect(page.locator('#mgcard')).toBeVisible(); await page.keyboard.press('Enter'); await page.waitForTimeout(2600); await page.keyboard.press('Space'); await page.mouse.click(400, 300); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   }
+  expect(errs).toEqual([]);
+});
+
+test('new players get a coach, a how-to card, a countdown and an objective beam', async ({ page }) => {
+  const errs: string[] = []; await start(page, errs);
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(150); }
+  await expect(page.locator('#coach')).toBeVisible({ timeout: 10000 }); await expect(page.locator('#coach')).toContainText('Getting started');
+  await page.evaluate(() => (window as any).__mg('snowball'));
+  const card = page.locator('#mgcard'); await expect(card).toBeVisible(); await expect(card).toContainText('Medals'); await expect(card).toContainText('Controls');
+  await page.keyboard.press('Enter'); await expect(page.locator('#mgcount')).toBeVisible(); await expect(card).toBeHidden();
+  await page.keyboard.press('Escape'); await expect(page.locator('#mg')).toBeHidden();
   expect(errs).toEqual([]);
 });

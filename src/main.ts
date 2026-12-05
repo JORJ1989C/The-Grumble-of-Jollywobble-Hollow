@@ -100,7 +100,12 @@ const openPanel = (name: string) => {
   else if (name === 'jukebox') UI2.showJukebox(['square','forest','peak','lake','village','cave','market','meadow'].map(id => ({ id, name: id[0].toUpperCase() + id.slice(1) + ' theme', unlocked: true })), id => audio.setBiome(id), () => audio.setBiome(lastBiome), back);
   else if (name === 'diag') { UI.hidePanels(); paused = false; dbg.toggle(); }
 };
-function openPause() { UI.hidePanels(); UI2.showPause(save, { onChange: applySettings, onGfx: (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, onReset: () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, onHat: id => { save.hat = id; setHat(id); persist(); }, onResume: () => { UI.hidePanels(); paused = false; }, open: openPanel }); }
+function nextSteps(): string[] {
+  const out: string[] = []; const nb = BEATS.find(b => !save.beats.includes(b.id)); if (nb) out.push(`Story: go to ${SCENES[nb.scene].name} (${SCENES[nb.scene].regionName}). Follow the gold beam.`); else out.push('Story complete! Collect every Glimmer Star.');
+  const sc = sceneAt(pos.x, pos.z); if (sc) { const here = save.stars.filter(i => Math.floor(i / 3) === sc.id).length; if (here < 3) out.push(`Here: find ${3 - here} more Glimmer Star${3 - here > 1 ? 's' : ''} (press B and Jax sniffs one out).`); else if (!save.challenges.includes('ch-' + sc.id)) out.push('Here: try the blue challenge beacon for coins and a card.'); else if ((save.medals['mg-' + sc.id] ?? 0) < 3) out.push(`Here: beat the ${MG_TITLES[sc.minigame]} for a better medal.`); else out.push('This scene is done. Try the next one!'); }
+  out.push(`You have ${save.coins} coins. Esc → Shop for hats and scarves.`); return out.slice(0, 3);
+}
+function openPause() { UI.hidePanels(); UI2.showPause(save, { onChange: applySettings, onGfx: (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, onReset: () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, onHat: id => { save.hat = id; setHat(id); persist(); }, onResume: () => { UI.hidePanels(); paused = false; }, next: nextSteps, open: openPanel }); }
 function buy(id: string): string {
   const it = SHOP.find(x => x.id === id); if (!it) return 'Unknown item';
   if (!save.owned.includes(id)) { if (save.coins < it.price) return `Need ${it.price - save.coins} more coins`; save.coins -= it.price; save.owned.push(id); }
@@ -111,10 +116,37 @@ function reward(coins: number, card?: string) { save.coins += coins; toast(`+${c
 let lastBiome = 'square', sledOn = false, climbCd = 0;
 const particles = new Particles(scene);
 const chCtx = { scene, pos, save: () => save, toast, persist, sfx: (k: Parameters<typeof audio.sfx>[0]) => audio.sfx(k), world, camera, particles, jaxPos: () => pickle.position, npcPositions: () => npcs.map(n => n.mesh.position), night: () => atmo.night, reward };
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); beam.visible = false; beam.renderOrder = 5; scene.add(beam);
+const beamRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.18, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: 0.7, depthWrite: false, fog: false })); beamRing.rotation.x = Math.PI / 2; beamRing.visible = false; scene.add(beamRing);
+function objectiveTarget(): THREE.Vector3 | null {
+  if (!save.tutorial.includes('talk') && !save.tutorial.includes('all') && npcs.length) { let b: Npc | null = null, bd = 1e9; for (const n of npcs) { const d = n.mesh.position.distanceTo(pos); if (d < bd) { bd = d; b = n; } } if (b) return b.mesh.position; }
+  const nb = BEATS.find(x => !save.beats.includes(x.id)); if (!nb) return null; const sc2 = SCENES[nb.scene];
+  for (const c of world.chunks.values()) for (const i of c.items) if (i.kind === 'story' && i.scene.id === sc2.id) return i.pos;
+  return new THREE.Vector3(sc2.gx * CELL + CELL / 2, heightAt(sc2.gx * CELL + CELL / 2, sc2.gz * CELL + CELL / 2), sc2.gz * CELL + CELL / 2);
+}
 const chal = new Challenges(chCtx);
 let idleT = 0, hintT = 0;
-function tutorialStep() { const tu = save.tutorial; const need = (id: string, msg: string, cond: boolean) => { if (!tu.includes(id)) { if (cond) { tu.push(id); persist(); } else if (!tutShown.has(id)) { tutShown.add(id); toast(msg); } return true; } return false; }; if (need('move', 'Tip: WASD or the left stick to move', vel.length() > 2)) return; if (need('jump', 'Tip: Space to jump, hold in the air to glide', !grounded)) return; if (need('interact', 'Tip: walk to a glowing beacon and press E', save.talked + save.stars.length + Object.keys(save.medals).length > 0)) return; need('map', 'Tip: press M for the map, Tab for the journal', mapOn); }
-const tutShown = new Set<string>();
+const TUT: { id: string; text: (t: boolean) => string; done: () => boolean }[] = [
+  { id: 'move', text: t => t ? 'Drag the left stick to walk around' : 'Walk with W A S D or the arrow keys', done: () => vel.length() > 2 },
+  { id: 'look', text: t => t ? 'Drag on the right side of the screen to look around' : 'Hold the mouse button and drag to look around', done: () => Math.abs(camYaw - tutYaw0) > 0.6 },
+  { id: 'jump', text: t => t ? 'Tap JUMP, and tap again in the air for a double jump' : 'Press Space to jump. Press again in the air to double jump', done: () => !grounded },
+  { id: 'talk', text: t => t ? 'Walk up to the glowing Wobbler and tap E to chat' : 'Follow the gold beam to a character and press E to chat', done: () => save.talked > 0 },
+  { id: 'star', text: t => t ? 'Grab a Glimmer Star (they float and sparkle). Walk into one' : 'Find a floating Glimmer Star and walk into it. Press B to have Jax sniff one out', done: () => save.stars.length > 0 },
+  { id: 'game', text: t => t ? 'Walk to a glowing minigame pad and tap E to play' : 'Walk to a glowing minigame pad and press E to play', done: () => Object.keys(save.bestMG).length > 0 },
+  { id: 'map', text: t => t ? 'Tap MAP to see where you are' : 'Press M to open the map, Tab for your journal', done: () => mapOn },
+];
+let tutYaw0 = 0, coachEl: HTMLElement | null = null;
+function tutorialStep() {
+  const tu = save.tutorial; if (tu.includes('all')) { coachEl?.remove(); coachEl = null; return; }
+  if (!coachEl) { coachEl = document.createElement('div'); coachEl.id = 'coach'; document.body.appendChild(coachEl); tutYaw0 = camYaw; }
+  const touchOn = isTouchEnabled(save.settings.touchControls);
+  for (const st of TUT) if (!tu.includes(st.id) && st.done()) { tu.push(st.id); audio.sfx('star'); persist(); }
+  const cur = TUT.find(x => !tu.includes(x.id)); const doneN = TUT.filter(x => tu.includes(x.id)).length;
+  if (!cur) { tu.push('all'); reward(5); toast('Tutorial complete! You know the basics.'); coachEl.remove(); coachEl = null; return; }
+  coachEl.style.display = inMG || inDialog || paused || photo ? 'none' : 'block';
+  coachEl.innerHTML = `<small>Getting started ${doneN + 1}/${TUT.length}</small><b>${cur.text(touchOn)}</b><span class="skip">[Y] skip tutorial</span><div class="bar"><i style="width:${doneN / TUT.length * 100}%"></i></div>`;
+}
+const tutShown = new Set<string>(); void tutShown;
 function objectiveHint() { const b = BEATS.find(x => !save.beats.includes(x.id)); if (!b) return; const sc = SCENES.find(x => x.id === b.scene); if (!sc) return; const tx = sc.gx * CELL + CELL / 2, tz = sc.gz * CELL + CELL / 2; const dx = tx - pos.x, dz = tz - pos.z; const ang = Math.atan2(dx, -dz) - (-camYaw); const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']; void ang; const compass = dirs[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]; toast(`Hint: the story continues at ${sc.name}, about ${Math.round(Math.hypot(dx, dz))}m ${compass}`); }
 let padPrev = [false, false, false, false];
 function pollPad() { const o = { x: 0, y: 0, jump: false, act: false, dash: false, throw: false }; const g = navigator.getGamepads?.().find(x => x); if (!g) return o; const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v); o.x = dz(g.axes[0] ?? 0); o.y = -dz(g.axes[1] ?? 0); const b = [0, 2, 1, 3].map(i => !!g.buttons[i]?.pressed); o.jump = b[0] && !padPrev[0]; o.act = b[1] && !padPrev[1]; o.dash = b[2] && !padPrev[2]; o.throw = b[3] && !padPrev[3]; padPrev = b; camYaw += dz(g.axes[2] ?? 0) * 0.04; camPitch = Math.max(0.05, Math.min(1.2, camPitch + dz(g.axes[3] ?? 0) * 0.03)); return o; }
@@ -128,6 +160,7 @@ addEventListener('keydown', e => {
   if (k.length === 1) { secretCode = (secretCode + k).slice(-6); if (secretCode.endsWith('jax')) { toast('Jax does a happy spin! (secret: +2 Merry)'); save.merry += 2; wave = 2; audio.sfx('bark'); secretCode = ''; } }
   if (inDialog && (k === 'e' || k === ' ' || k === 'enter' || k === kb('interact'))) { nextLine(); return; }
   if (k === 'escape') { if (inMG) { quitMG(); return; } if (UI.isPanelOpen()) { UI.hidePanels(); paused = false; return; } paused = !paused; if (paused) openPause(); else UI.hidePanels(); return; }
+  if (k === 'y' && !save.tutorial.includes('all') && !inDialog) { save.tutorial.push('all'); toast('Tutorial skipped'); persist(); }
   if (inMG) return;
   if (photo && (k === 'enter')) { takePhoto(); return; }
   const a = ACTIONS.find(x => keyOf(save.settings, x.id) === k)?.id;
@@ -163,8 +196,8 @@ const syncTouch = () => { const on = isTouchEnabled(save.settings.touchControls)
 
 function hud() {
   const stars = save.stars.length; const sc = sceneAt(pos.x, pos.z); const total = SCENES.length; const m = Math.floor(save.playSeconds / 60), s = Math.floor(save.playSeconds % 60);
-  $('stats').textContent = `★ ${stars}/${total * 3}   Scenes ${save.visited.length}/${total}   ⏱ ${m}:${String(s).padStart(2, '0')}`;
-  $('region').textContent = sc ? `${sc.regionName} — ${sc.name}` : 'Beyond the Hollow';
+  $('stats').textContent = `★ ${stars}/${total * 3}   ● ${save.coins}   Scenes ${save.visited.length}/${total}   ⏱ ${m}:${String(s).padStart(2, '0')}`;
+  { const here = sc ? save.stars.filter(i => Math.floor(i / 3) === sc.id).length : 0; $('region').textContent = sc ? `${sc.regionName} — ${sc.name}  ·  ★ ${here}/3 ${save.challenges.includes('ch-' + sc.id) ? '· ✔ challenge' : ''}` : 'Beyond the Hollow'; }
   const next = BEATS.find(b => !save.beats.includes(b.id)); $('quest').textContent = next ? `${ACTS[next.act - 1]} → head to ${SCENES[next.scene].name} (${SCENES[next.scene].regionName})` : 'Story complete! Collect every Glimmer Star.';
   $('meter').textContent = `Merry ${save.merry} · Mischief ${save.mischief}`;
   const tgt = sniffT > 0 && sniff ? sniff : next ? new THREE.Vector3(SCENES[next.scene].gx * CELL + CELL / 2, 0, SCENES[next.scene].gz * CELL + CELL / 2) : null;
@@ -184,12 +217,12 @@ function checkProgress() {
   for (const q of SIDE_QUESTS) if (!save.quests.includes(q.id) && questProgress(q, save) >= q.need) { save.quests.push(q.id); save.merry += q.reward; toast(`Quest done: ${q.title} (+${q.reward} Merry)`); audio.sfx('win'); changed = true; }
   if (changed) persist(); void ACHIEVEMENTS;
 }
-function collectStar(it: { id: string; mesh: THREE.Object3D; taken?: boolean; scene: SceneDef }) { it.taken = true; it.mesh.visible = false; const [, sid, n] = it.id.split('-'); save.stars.push(parseInt(sid) * 3 + parseInt(n)); collected.add(it.id); audio.sfx('star'); const got = save.stars.filter(i => Math.floor(i / 3) === it.scene.id).length; toast(got === 3 ? `All 3 stars in ${it.scene.name}!` : `Glimmer Star ${got}/3 here`); checkProgress(); persist(); }
+function collectStar(it: { id: string; mesh: THREE.Object3D; taken?: boolean; scene: SceneDef }) { it.taken = true; it.mesh.visible = false; const [, sid, n] = it.id.split('-'); save.stars.push(parseInt(sid) * 3 + parseInt(n)); collected.add(it.id); audio.sfx('star'); particles.burst(it.mesh.position, 0xffd35a, 22); buzz(25); const got = save.stars.filter(i => Math.floor(i / 3) === it.scene.id).length; toast(got === 3 ? `All 3 stars in ${it.scene.name}!` : `Glimmer Star ${got}/3 here`); checkProgress(); persist(); }
 function interact() {
   if (chal.active?.type === 'hotcold' && chal.dig()) return;
   const n = nearestNpc(5); const it = world.nearest(pos, 7);
   if (n && (!it || n.mesh.position.distanceTo(pos) < it.pos.distanceTo(pos))) { save.talked++; say(n.name, n.line.split('\n\n')); checkProgress(); return; }
-  if (!it) return toast('Nothing to interact with here');
+  if (!it) { const nb = BEATS.find(x => !save.beats.includes(x.id)); return toast(nb ? `Nothing to use here. Follow the gold beam to ${SCENES[nb.scene].name}, or look for glowing pads and stars.` : 'Nothing to use here. Look for glowing pads, stars and blue challenge beacons.'); }
   if (it.kind === 'star') { collectStar(it); return; }
   if (it.kind === 'secret') { doSecret(it); return; }
   if (it.kind === 'challenge') { if (chal.active) chal.cancel('Challenge cancelled'); else chal.start(it.scene); return; }
@@ -207,20 +240,44 @@ function nearestNpc(r: number) { let b: Npc | null = null, bd = r; for (const n 
 function bark() { audio.sfx('bark'); if (world.revealSecrets(pos, 55)) toast('Jax sniffs... something is hidden nearby!'); wave = 0; let best: THREE.Vector3 | null = null, bd = 1e9; for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken) { const d = i.pos.distanceTo(pos); if (d < bd) { bd = d; best = i.pos; } } if (best) { sniff = best.clone(); sniffT = 8; toast('Jax sniffs out a Glimmer Star!'); } else toast('Jax finds no stars nearby.'); }
 function throwBall() { throwCd = 0.35; audio.sfx('throw'); const m = new THREE.Mesh(trailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff })); m.scale.setScalar(1.6); m.position.copy(pos).add(new THREE.Vector3(0, 2.2, 0)); scene.add(m); const d = new THREE.Vector3(Math.sin(yaw), 0.35, Math.cos(yaw)).normalize(); balls.push({ m, v: d.multiplyScalar(26), life: 2 }); }
 
-function quitMG() { mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
+function quitMG() { clearMgPrompt(); mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
 let mgHandle: ReturnType<MiniGame['run']> | null = null; let mgRaf = 0;
-async function startMG(sc: SceneDef, it: { id: string }) {
-  const { MINIGAMES } = await import('./minigames/games'); const g = MINIGAMES[sc.minigame]; if (!g) return; inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = `${g.title} — ${g.intro} (press Enter, Esc to quit)`;
-  const c = ($('mgc') as HTMLCanvasElement); const ctx = c.getContext('2d')!;
-  const wait = (e: KeyboardEvent) => { if (e.key === 'Escape') { removeEventListener('keydown', wait); mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); return; } if (e.key !== 'Enter') return; removeEventListener('keydown', wait); $('mgtext').textContent = g.title; mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now(); const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop); };
-  addEventListener('keydown', wait);
+const MG_CONTROLS: Record<string, [string, string]> = {};
+for (const id of ['lanterns', 'snowball', 'whack', 'pop', 'lights', 'slide', 'chimes', 'match', 'ttt', 'rhyme']) MG_CONTROLS[id] = ['Mouse click', 'Tap the screen'];
+for (const id of ['cookie', 'stacker', 'fishing', 'cocoa', 'reaction']) MG_CONTROLS[id] = ['Space bar', 'TAP / HOLD button'];
+for (const id of ['stardash', 'slalom', 'catcher', 'balance', 'sort', 'rope']) MG_CONTROLS[id] = ['← → or A D', '◀ ▶ buttons'];
+MG_CONTROLS.dodge = ['↑ ↓ or W S', '▲ ▼ buttons']; MG_CONTROLS.carol = MG_CONTROLS.maze = ['Arrow keys or WASD', 'Arrow buttons']; MG_CONTROLS.wrap = ['R G Y B keys', 'Colour buttons'];
+let lastMG: { sc: SceneDef; it: { id: string } } | null = null; let mgCard: HTMLElement | null = null; let mgStartKey: ((e: KeyboardEvent) => void) | null = null; let mgTimer = 0;
+function clearMgPrompt() { mgCard?.remove(); mgCard = null; document.getElementById('mgcount')?.remove(); clearTimeout(mgTimer); if (mgStartKey) { removeEventListener('keydown', mgStartKey); mgStartKey = null; } }
+async function startMG(sc: SceneDef, it: { id: string }, retry = false) {
+  const { MINIGAMES } = await import('./minigames/games'); const g = MINIGAMES[sc.minigame]; if (!g) return; lastMG = { sc, it };
+  inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = g.title; clearMgPrompt();
+  const c = ($('mgc') as HTMLCanvasElement); const ctx = c.getContext('2d')!; ctx.fillStyle = '#16224f'; ctx.fillRect(0, 0, c.width, c.height);
+  const touchOn = isTouchEnabled(save.settings.touchControls); const ctl = MG_CONTROLS[sc.minigame] ?? ['Keyboard', 'On-screen buttons']; const pb = save.bestMG[it.id] ?? 0; const have = save.medals[it.id] ?? 0; const th = g.thresholds;
+  const card = document.createElement('div'); card.id = 'mgcard'; mgCard = card;
+  card.innerHTML = `<h2>${g.title}</h2><p class="goal">${g.intro}</p><div class="row"><span>Controls</span><b>${touchOn ? ctl[1] : ctl[0]}</b></div><div class="row"><span>Medals</span><b>🥉 ${th[0]} · 🥈 ${th[1]} · 🥇 ${th[2]}</b></div><div class="row"><span>Your best</span><b>${pb ? pb + ' ' + ['', '🥉', '🥈', '🥇'][have] : 'not played yet'}</b></div><button id="mg-go">${retry ? 'Play again' : 'Start'} ${touchOn ? '' : '(Enter)'}</button><button id="mg-leave" class="plain">Leave (Esc)</button>`;
+  $('mg').appendChild(card);
+  const run = () => {
+    clearMgPrompt(); const cd = document.createElement('div'); cd.id = 'mgcount'; $('mg').appendChild(cd); let n = 3;
+    const tick = () => { if (!inMG) return; if (n > 0) { cd.textContent = String(n); audio.sfx('click'); n--; mgTimer = window.setTimeout(tick, 650); } else { cd.textContent = 'GO!'; audio.sfx('star'); mgTimer = window.setTimeout(() => cd.remove(), 450); begin(); } };
+    tick();
+  };
+  const begin = () => {
+    keys.clear(); mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now();
+    const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop);
+  };
+  mgStartKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } };
+  addEventListener('keydown', mgStartKey);
+  $('mg-go').onclick = run; $('mg-leave').onclick = () => quitMG();
   c.onclick = e => { const r = c.getBoundingClientRect(); mgHandle?.click?.((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height); };
 }
 (window as any).__mg = (id: string) => { const sc = SCENES.find(s => s.minigame === id); if (sc) void startMG(sc, { id: 'dbg-' + id }); };
 function endMG(id: string, th: [number, number, number], score: number, itemId: string) {
+  clearMgPrompt();
   mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
-  const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
-  say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} Need ${th[Math.min(2, m)]} for the next medal.`]); void id; checkProgress(); persist();
+  const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; let earned = 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; earned = (m - best) * 3; save.coins += earned; particles.confetti(pos); } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
+  const nxt = m >= 3 ? 'You have the top medal here!' : `Need ${th[Math.min(2, m)]} for the ${['bronze', 'silver', 'gold'][m]} medal.`;
+  say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} ${nxt}`, earned ? `+${earned} coins (total ${save.coins}). Spend them in the shop (Esc → Shop).` : 'Medals pay coins the first time you earn them.']); void id; const again = lastMG; afterDialog = () => { if (again) void startMG(again.sc, again.it, true); }; checkProgress(); persist();
 }
 function toggleMap() {
   let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 1024; el.height = 1024; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;width:min(92vmin,880px);height:min(92vmin,880px)'; document.body.appendChild(el);
@@ -261,7 +318,8 @@ function frame(now: number) {
     if (sc && sc.id !== lastScene) { lastScene = sc.id; audio.setBiome(sc.biome); if (!save.visited.includes(sc.id)) { save.visited.push(sc.id); toast(`${sc.regionName}: ${sc.name}`); checkProgress(); persist(); } (scene.fog as THREE.FogExp2).density = { clear: 0.0018, snow: 0.003, blizzard: 0.009, fog: 0.012 }[sc.weather]; audio.setWind(sc.weather === 'blizzard' ? 1 : sc.weather === 'snow' ? 0.4 : 0.15); }
     if (sc && npcScene !== sc.id) { npcScene = sc.id; disposeTree(npcGroup); npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs)), gfx.sprite); }
     updateNpcs(npcs, dt, pos, reduced);
-    chal.update(dt, sc?.id ?? -1, clock); idleT = (vel.length() > 0.5 || inDialog || keys.size) ? 0 : idleT + dt; if (idleT > 45 && !paused) { idleT = 0; objectiveHint(); } hintT += dt; if (hintT > 3) { hintT = 0; tutorialStep(); } particles.update(dt); if (sc) lastBiome = sc.biome; if (sledOn && !(sc && ['lake', 'peak', 'forest', 'meadow'].includes(sc.biome))) sledOn = false;
+    { const tg = objectiveTarget(); const far = tg ? Math.hypot(tg.x - pos.x, tg.z - pos.z) : 0; const on = !!tg && far > 6 && !inMG && !save.settings.reducedMotion; beam.visible = beamRing.visible = on; if (tg && on) { beam.position.set(tg.x, tg.y + 80, tg.z); beam.scale.set(1 + Math.sin(clock * 3) * 0.12, 1, 1 + Math.sin(clock * 3) * 0.12); beamRing.position.set(tg.x, tg.y + 0.6 + Math.sin(clock * 2) * 0.3, tg.z); beamRing.scale.setScalar(1 + (clock % 1.5) * 0.25); (beamRing.material as THREE.MeshBasicMaterial).opacity = 0.7 - (clock % 1.5) * 0.4; } }
+    chal.update(dt, sc?.id ?? -1, clock); idleT = (vel.length() > 0.5 || inDialog || keys.size) ? 0 : idleT + dt; if (idleT > 45 && !paused) { idleT = 0; objectiveHint(); } hintT += dt; if (hintT > 0.3) { hintT = 0; tutorialStep(); } particles.update(dt); if (sc) lastBiome = sc.biome; if (sledOn && !(sc && ['lake', 'peak', 'forest', 'meadow'].includes(sc.biome))) sledOn = false;
     world.update(pos.x, pos.z, collected, gfx.id === 'super' || gfx.id === 'ultra' ? 1 : 2); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
     const near = world.nearest(pos, 7); for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken && i.pos.distanceTo(pos) < 2.6) collectStar(i);
