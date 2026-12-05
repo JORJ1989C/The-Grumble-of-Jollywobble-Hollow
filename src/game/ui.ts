@@ -6,10 +6,10 @@ import { GFX_ORDER, PRESETS, getGfx } from './graphics';
 import { WORLD_SIZE, heightAt } from './world';
 
 const css = `
-.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:84vh;overflow:auto;background:rgba(10,14,40,.95);border:3px solid #ffd35a;border-radius:20px;padding:18px 24px;z-index:6;display:none;font-size:17px;line-height:1.45}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:84vh;overflow:auto;background:rgba(10,14,40,.95);border:3px solid #ffd35a;padding:18px 24px;z-index:6;display:none;font-size:17px;line-height:1.45}
 .panel h2{margin:0 0 10px;color:#8fe36b}.panel h3{margin:14px 0 4px;color:#ffd35a}.panel .row{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:6px 0}
-.panel .done{color:#8fe36b}.panel .todo{opacity:.6}.panel button{font-size:16px;padding:6px 16px}.bar{height:8px;background:#26305f;border-radius:6px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#8fe36b}
-#compass{position:fixed;top:56px;left:50%;transform:translateX(-50%);font-size:15px;background:rgba(10,14,40,.65);border:2px solid #ffd35a;border-radius:16px;padding:4px 12px;pointer-events:none}
+.panel .done{color:#8fe36b}.panel .todo{opacity:.6}.panel button{font-size:16px;padding:6px 16px}.bar{height:8px;background:#26305f;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#8fe36b}
+#compass{position:fixed;top:56px;left:50%;transform:translateX(-50%);font-size:15px;background:rgba(10,14,40,.65);border:2px solid #ffd35a;padding:4px 12px;pointer-events:none}
 #minimap{position:fixed;right:12px;top:56px;width:130px;height:130px;border:3px solid #ffd35a;background:#0b1030;pointer-events:none}
 #fps{position:fixed;left:12px;top:56px;font-size:12px;opacity:.6;pointer-events:none}
 .reduced *{transition:none!important}
@@ -66,7 +66,7 @@ const REGION_COL = ['#e8f1ff', '#2f7d4a', '#ff97b3', '#ffd35a', '#e08f2f', '#6cc
 export function drawMinimap(cv: HTMLCanvasElement, px: number, pz: number, yaw: number, save: SaveData, target: { x: number; z: number } | null) {
   const c = cv.getContext('2d')!; c.clearRect(0, 0, 130, 130); c.save(); c.beginPath(); c.rect(2, 2, 126, 126); c.clip(); c.fillStyle = '#0b1030'; c.fillRect(0, 0, 130, 130); const k = 130 / (CELL * 3); c.translate(65, 65);
   for (const s of SCENES) { const cx = (s.gx * CELL + CELL / 2 - px) * k, cz = (s.gz * CELL + CELL / 2 - pz) * k; if (Math.abs(cx) > 120 || Math.abs(cz) > 120) continue; c.fillStyle = save.visited.includes(s.id) ? REGION_COL[s.region] : '#1c2550'; c.globalAlpha = 0.8; c.fillRect(cx - CELL * k / 2 + 1, cz - CELL * k / 2 + 1, CELL * k - 2, CELL * k - 2); }
-  c.globalAlpha = 1; if (target) { const tx = Math.max(-58, Math.min(58, (target.x - px) * k)), tz = Math.max(-58, Math.min(58, (target.z - pz) * k)); c.fillStyle = '#ffd35a'; c.beginPath(); c.arc(tx, tz, 4, 0, 7); c.fill(); }
+  c.globalAlpha = 1; if (target) { const tx = Math.max(-58, Math.min(58, (target.x - px) * k)), tz = Math.max(-58, Math.min(58, (target.z - pz) * k)); c.fillStyle = '#ffd35a'; c.fillRect(tx - 4, tz - 4, 8, 8); }
   c.rotate(yaw); c.fillStyle = '#c8102e'; c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(-6, 6); c.fill(); c.restore();
 }
 let terrainImg: ImageData | null = null; const MAP_PX = 1024;
@@ -100,7 +100,7 @@ export function drawBigMap(cv: HTMLCanvasElement, px: number, pz: number, save: 
     const beat = BEATS.find(b => b.scene === sc.id); if (beat) { c.font = '18px serif'; c.fillText(save.beats.includes(beat.id) ? '✅' : '📖', x + 6, y + S - 26); c.font = '600 12px -apple-system, sans-serif'; } }
   c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(0, MAP_PX - 24, MAP_PX, 24); c.fillStyle = '#fff'; c.font = '700 10px -apple-system, sans-serif'; REGIONS.forEach((r, i) => c.fillText(r.name.toUpperCase().replace('JOLLYWOBBLE ', '').replace('GLIMMERMAS ', '').replace('CANDY-CANE ', 'CANDY '), i * S + 5, MAP_PX - 8));
   // objective ping
-  if (objective) { const t = performance.now() / 400; const ox = sx(objective.x), oz = sx(objective.z); c.strokeStyle = '#ffd35a'; c.lineWidth = 3; c.beginPath(); c.arc(ox, oz, 12 + Math.sin(t) * 4, 0, 7); c.stroke(); c.fillStyle = '#ffd35a'; c.beginPath(); c.arc(ox, oz, 5, 0, 7); c.fill(); }
+  if (objective) { const t = performance.now() / 400; const ox = sx(objective.x), oz = sx(objective.z); c.strokeStyle = '#ffd35a'; c.lineWidth = 3; { const rr = 12 + Math.sin(t) * 4; c.strokeRect(ox - rr, oz - rr, rr * 2, rr * 2); } c.fillStyle = '#ffd35a'; c.fillRect(ox - 5, oz - 5, 10, 10); }
   // player arrow
   c.save(); c.translate(sx(px), sx(pz)); c.rotate(-yaw + Math.PI); c.fillStyle = '#ff453a'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath(); c.fill(); c.stroke(); c.restore();
   // compass rose + scale bar

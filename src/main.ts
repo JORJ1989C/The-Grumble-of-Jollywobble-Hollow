@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './ios.css';
+import './ui-plus.css';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -21,6 +22,7 @@ import { ACTIONS, keyOf } from './game/keys';
 import { Particles } from './game/particles';
 import { setLang } from './game/i18n';
 import { plant } from './game/ground';
+import { installUiExtras } from './game/uiextras';
 import { Challenges, checkPhoto } from './game/challenges';
 import { SHOP } from './game/progress';
 import { initMobile, isTouchEnabled } from './game/mobile';
@@ -82,6 +84,7 @@ function adaptQuality() {
 }
 function applySettings() { const s = save.settings; setLang(s.lang); syncTouch(); camera.fov = s.fov; camera.updateProjectionMatrix(); audio.setVolume(s.volume); $('dialog').style.fontSize = s.subtitle + 'px'; document.body.classList.toggle('reduced', s.reducedMotion); const bc = document.body.classList; bc.toggle('hc', s.highContrast); bc.toggle('lefty', s.leftHanded); for (const m of ['protan', 'deutan', 'tritan']) bc.toggle('cb-' + m, s.colorblind === m); document.body.style.setProperty('--ts', String(s.touchScale)); document.body.style.setProperty('--to', String(s.touchOpacity)); }
 const buzz = (ms = 15) => { try { navigator.vibrate?.(ms); } catch { /* unsupported */ } };
+installUiExtras(buzz);
 function toast(t: string) { buzz(10); toastQ.push(t); if (!toastBusy) pump(); }
 function pump() { const t = toastQ.shift(); if (!t) { toastBusy = false; $('toast').style.opacity = '0'; return; } toastBusy = true; const el = $('toast'); el.textContent = t; el.style.opacity = '1'; setTimeout(pump, 2000); }
 function persist() { save.pos = [pos.x, pos.y, pos.z]; writeSave(save); }
