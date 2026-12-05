@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 export interface Pose { speed: number; grounded: boolean; vy: number; wave: number; glide: boolean; merry: number; dash: boolean; talking: boolean; t: number; dt: number }
-export interface Rig { group: THREE.Group; update(p: Pose): void; setHat?(h: THREE.Object3D | null): void }
+export interface Rig { group: THREE.Group; update(p: Pose): void; setHat?(h: THREE.Object3D | null): void; setColor?(part: 'scarf' | 'collar', v: string): void }
+export const SCARF_COLORS: Record<string, number> = { red: 0xc8102e, blue: 0x2f6fe0, gold: 0xe8b923, green: 0x2b9a4a, pink: 0xff5fa2, purple: 0x8e4bd6, black: 0x1b1b24 };
 
 const std = (c: number, rough = 0.95, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, ...extra });
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x0b2a12, side: THREE.BackSide });
@@ -49,11 +50,13 @@ export function createGrumble(D = 1): Rig {
   }
   // ground shadow blob
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; root.add(blob);
-  let blinkT = 3, blinking = 0, hatSlot: THREE.Object3D | null = null, mood = 0, bobPhase = 0;
+  let rainbow = false; let blinkT = 3, blinking = 0, hatSlot: THREE.Object3D | null = null, mood = 0, bobPhase = 0;
   return {
     group: root,
+    setColor(_p, v) { if (v === 'rainbow') rainbow = true; else { rainbow = false; red.color.setHex(SCARF_COLORS[v] ?? SCARF_COLORS.red); } },
     setHat(h) { if (hatSlot) head.remove(hatSlot); hatSlot = h; if (h) { h.position.set(0, 0.3, 0); head.add(h); } },
     update(p) {
+      if (rainbow) red.color.setHSL((p.t * 0.2) % 1, 0.85, 0.52);
       mood += (p.merry - mood) * Math.min(1, p.dt * 2); const m = Math.max(0, Math.min(1, mood / 40)); const w = Math.min(1, p.speed / 9); bobPhase += p.dt * (4 + p.speed * 0.9); const ph = bobPhase; const air = !p.grounded;
       body.position.y = air ? 0 : Math.abs(Math.sin(ph)) * 0.1 * w + Math.sin(p.t * 2) * 0.02; body.rotation.x = air ? Math.max(-0.35, Math.min(0.35, -p.vy * 0.02)) : w * 0.12; body.rotation.z = Math.sin(ph) * 0.05 * w; head.rotation.y = p.talking ? Math.sin(p.t * 8) * 0.12 : Math.sin(p.t * 0.7) * 0.15 * (1 - w); head.rotation.x = -w * 0.1 + (p.talking ? Math.sin(p.t * 12) * 0.05 : 0);
       legs.forEach(l => { l.hip.rotation.x = air ? (l.s * 0.5 - 0.2) : Math.sin(ph + (l.s > 0 ? 0 : Math.PI)) * 0.9 * w; });
@@ -98,7 +101,9 @@ export function createJax(D = 1): Rig {
   }
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; blob.scale.set(0.9, 1.4, 1); root.add(blob);
   let blinkT = 2, blinking = 0, ph = 0, sitBlend = 0;
-  return { group: root, update(p) {
+  let rainbowC = false;
+  return { group: root, setColor(_p, v) { if (v === 'rainbow') rainbowC = true; else { rainbowC = false; collar.color.setHex(SCARF_COLORS[v] ?? 0x2b7a3b); } }, update(p) {
+    if (rainbowC) collar.color.setHSL((p.t * 0.25) % 1, 0.85, 0.5);
     const w = Math.min(1, p.speed / 8); ph += p.dt * (5 + p.speed * 0.9); const idle = p.speed < 0.5 && p.grounded; sitBlend += ((idle ? 1 : 0) - sitBlend) * Math.min(1, p.dt * 3); const excited = p.merry > 20 || p.wave > 0;
     body.position.y = (1.15 + (p.grounded ? Math.abs(Math.sin(ph)) * 0.07 * w : 0) - sitBlend * 0.28) * S; body.rotation.x = -sitBlend * 0.5 + (p.grounded ? 0 : Math.max(-0.4, Math.min(0.4, -p.vy * 0.025)));
     legs.forEach(l => { const diag = (l.sx * l.sz) > 0 ? 0 : Math.PI; const run = Math.sin(ph + diag) * 0.95 * w; l.hip.rotation.x = p.grounded ? (l.front ? run : run) * (1 - sitBlend) + (l.front ? 0 : sitBlend * 1.1) : (l.front ? -0.7 : 0.7); });
