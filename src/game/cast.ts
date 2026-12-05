@@ -209,13 +209,27 @@ export const CAST2: CastSpec[] = [
 CAST.push(...CAST2);
 
 // ---------- procedural model builders ----------
-const mat = (c: number, r = 0.95, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+let DET = 3; let curLid = 0xf3c9a3; let curBlink: THREE.Object3D[] = [];
+const KS = [0.6, 0.8, 1, 1.4, 1.8, 2.2, 2.6]; const K = () => KS[Math.max(0, Math.min(6, DET))];
+let feltTex: THREE.CanvasTexture | null = null;
+function felt() { if (feltTex || typeof document === 'undefined') return feltTex; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; const im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 120; const w = 128 + Math.sin(i * 0.013) * 30; const g = Math.max(0, Math.min(255, (v + w) / 2)); im.data[i] = im.data[i + 1] = im.data[i + 2] = g; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); feltTex = new THREE.CanvasTexture(c); feltTex.wrapS = feltTex.wrapT = THREE.RepeatWrapping; feltTex.repeat.set(3, 3); return feltTex; }
+const mat = (c: number, r = 0.95, m = 0) => { const mm = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (DET >= 3 && r >= 0.7 && m === 0) { const t = felt(); if (t) { mm.bumpMap = t; mm.bumpScale = DET >= 5 ? 1.4 : 0.8; } } return mm; };
 const glow = (c: number) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.3 });
 function add(p: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, pos: [number, number, number] = [0, 0, 0], sc: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]) { const o = new THREE.Mesh(geo, m); o.position.set(...pos); o.scale.set(...sc); o.rotation.set(...rot); o.castShadow = true; p.add(o); return o; }
-const sph = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h), cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10), cone = (r: number, h: number, s = 10) => new THREE.ConeGeometry(r, h, s), box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, s = 12) => new THREE.CylinderGeometry(a, b, h, s), tor = (r: number, t: number) => new THREE.TorusGeometry(r, t, 8, 18);
+const sph = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, Math.round(w * K()), Math.round(h * K())), cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, Math.round(4 * K()), Math.round(10 * K())), cone = (r: number, h: number, s = 10) => new THREE.ConeGeometry(r, h, Math.max(3, Math.round(s * K()))), box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, s = 12) => new THREE.CylinderGeometry(a, b, h, Math.max(5, Math.round(s * K()))), tor = (r: number, t: number) => new THREE.TorusGeometry(r, t, Math.round(8 * K()), Math.round(18 * K()));
 const white = mat(0xffffff, 0.3), black = mat(0x111111, 0.2);
-function fuzz(p: THREE.Object3D, color: number, r: number, n: number, seed: number, cy = 0) { const im = new THREE.InstancedMesh(cone(0.04, 0.15, 4), mat(color), n); const o = new THREE.Object3D(); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, b = Math.acos(2 * rnd() - 1); o.position.set(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r * 1.2, Math.sin(b) * Math.sin(a) * r); o.lookAt(o.position.clone().multiplyScalar(2)); o.position.y += cy; o.rotateX(Math.PI / 2); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } p.add(im); }
-function eyes(head: THREE.Object3D, y: number, z: number, sp: number, r: number, color = 0xffffff, pupil = 0x111111) { for (const s of [-1, 1]) { add(head, sph(r), mat(color, 0.2), [sp * s, y, z]); add(head, sph(r * 0.5), mat(pupil, 0.2), [sp * s, y, z + r * 0.7]); add(head, sph(r * 0.18), white, [sp * s - r * 0.15, y + r * 0.2, z + r * 1.1]); } }
+function fuzz(p: THREE.Object3D, color: number, r: number, n: number, seed: number, cy = 0) { n = Math.round(n * (DET >= 5 ? 3 : DET >= 3 ? 1.8 : DET >= 2 ? 1 : 0.4)); const im = new THREE.InstancedMesh(cone(0.028, 0.085, 4), mat(color), n); const o = new THREE.Object3D(); let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, b = Math.acos(2 * rnd() - 1); o.position.set(Math.sin(b) * Math.cos(a) * r * 0.97, Math.cos(b) * r * 1.19, Math.sin(b) * Math.sin(a) * r * 0.94); o.lookAt(o.position.clone().multiplyScalar(2)); o.position.y += cy; o.rotateX(Math.PI / 2); o.updateMatrix(); im.setMatrixAt(i, o.matrix); } p.add(im); }
+function eyes(head: THREE.Object3D, y: number, z: number, sp: number, r: number, color = 0xffffff, pupil = 0x111111) {
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(sp * s, y, z); head.add(g); curBlink.push(g);
+    add(g, sph(r), mat(color, 0.2));
+    if (DET >= 2 && color === 0xffffff) { add(g, sph(r * 0.74), mat(0x6a4a2a, 0.25), [0, 0, r * 0.3]); add(g, tor(r * 0.5, r * 0.04), mat(0x2a1a0a, 0.3), [0, 0, r * 0.95]); }
+    add(g, sph(r * 0.45), mat(pupil, 0.2), [0, 0, r * (DET >= 2 ? 0.92 : 0.7)]);
+    add(g, sph(r * 0.18), white, [-r * 0.15, r * 0.2, r * 1.1]);
+    if (DET >= 3) { add(g, sph(r * 0.09), white, [r * 0.2, -r * 0.2, r * 1.05]); }
+    if (DET >= 2) { add(g, new THREE.SphereGeometry(r * 1.07, Math.round(14 * K()), Math.round(8 * K()), 0, Math.PI * 2, 0, Math.PI / 2.3), mat(curLid, 0.8), [0, 0, 0], [1, 1, 1], [0.5, 0, 0]); if (DET >= 3) add(g, cap(r * 0.09, r * 1.5), mat(0x2a1a0a, 0.9), [0, r * 1.15, r * 0.35], [1, 1, 1], [0, 0, Math.PI / 2 - 0.1 * s]); }
+  }
+}
 interface Legs { p: THREE.Object3D; s: number }
 type Ud = { legs: Legs[]; arms: Legs[]; rig: THREE.Group; tail?: THREE.Object3D; nose?: THREE.Mesh };
 
@@ -259,8 +273,8 @@ function accessories(sp: CastSpec, head: THREE.Object3D, body: THREE.Object3D, h
   if (f.has('widemouth')) add(head, tor(0.28, 0.025), black, [0, hy - 0.15, hr * 0.75], [1, 0.5, 1], [0, 0, Math.PI]);
   if (f.has('quills')) for (let i = 0; i < 24; i++) add(body, cone(0.03, 0.55, 4), mat(0x2a2218), [Math.sin(i * 1.7) * 0.4, 0.6 + (i % 5) * 0.12, -0.45 - (i % 3) * 0.05], [1, 1, 1], [-1.2, 0, Math.sin(i) * 0.5]);
   if (f.has('buckteeth')) add(head, box(0.12, 0.14, 0.04), white, [0, hy - hr * 0.55, hr * 0.9]);
-  if (f.has('stitches')) add(body, tor(0.35, 0.015), mat(0x2a2a2a), [0, 0.5, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-  if (f.has('stripes')) for (let i = -2; i <= 2; i++) add(body, cyl(0.52 - Math.abs(i) * 0.05, 0.52 - Math.abs(i) * 0.05, 0.07, 14), black, [0, 0.55 + i * 0.2, 0]);
+  if (f.has('stitches')) add(body, tor(0.52, 0.015), mat(0x2a2a2a), [0, 0.98, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  if (f.has('stripes')) for (let i = -2; i <= 2; i++) { const rr = 0.57 * Math.sqrt(Math.max(0.1, 1 - Math.pow(i * 0.2 / 0.66, 2))) + 0.01; add(body, cyl(rr, rr, 0.06, 18), black, [0, 1.0 + i * 0.2, 0]); }
   if (f.has('shaggy') || sp.fur) fuzz(body, sp.body, 0.55, 90, sp.id.length * 977 + 13, sp.kind === 'animal' ? 0.95 : sp.kind === 'human' ? 1.2 : 1.1);
   if (f.has('yelloweyes')) for (const s of [-1, 1]) add(head, sph(0.1), mat(0xffd800, 0.3), [0.2 * s, hy + 0.05, hr * 0.85]);
 }
@@ -353,17 +367,47 @@ function objectToy(sp: CastSpec, ud: Ud) {
   else add(r, sph(0.6), m, [0, 0.8, 0]);
 }
 
+
+/** Fine detail layer: fingers, toes, cheeks, nostrils, buttons, seams, stitching, rivets. Added at higher detail levels. */
+function detail(sp: CastSpec, ud: Ud) {
+  const skin = mat(sp.skin ?? sp.body, 0.8); const dark = mat(0x2a1a0a, 0.9); const pink = mat(0xe89a9a, 0.9); const accent = mat(sp.accent ?? 0x888888, 0.6);
+  const finger = (hand: THREE.Object3D, y: number, m: THREE.Material, n = 3) => { for (let i = 0; i < n; i++) add(hand, cap(0.025, 0.07), m, [(i - (n - 1) / 2) * 0.05, y - 0.05, 0.06], [1, 1, 1], [0.5, 0, 0]); add(hand, cap(0.025, 0.06), m, [0.08, y + 0.02, 0.04], [1, 1, 1], [0, 0, -0.9]); };
+  if (sp.kind === 'human') {
+    ud.arms.forEach(a => finger(a.p, DET >= 4 ? -0.74 : -0.72, skin, 3));
+    ud.legs.forEach(l => { add(l.p, box(0.24, 0.04, 0.38), dark, [0, -0.85, 0.07]); });
+    const r = ud.rig; for (let i = 0; i < 3; i++) add(r, sph(0.035, 8, 6), accent, [0, 1.45 - i * 0.2, 0.42 * (sp.big ? 1.3 : 1) - 0.01]);
+    if (DET >= 4) { add(r, box(0.2, 0.22, 0.03), mat(sp.body, 0.9), [0.22, 1.0, 0.4]); add(r, cyl(0.09, 0.09, 0.03, 8), skin, [0, 1.62, 0.05]); }
+    if (DET >= 3) for (const s of [-1, 1]) add(r, sph(0.07, 8, 6), pink, [0.22 * s, 1.95, 0.32], [1, 0.6, 0.4]);
+  } else if (sp.kind === 'animal') {
+    ud.arms.forEach(a => finger(a.p, -0.7, mat(sp.accent ?? sp.body, 0.9), 3));
+    ud.legs.forEach(l => { for (let i = -1; i <= 1; i++) add(l.p, sph(0.04, 8, 6), dark, [i * 0.07, -0.54, 0.2], [1, 0.7, 1]); });
+    const r = ud.rig; for (const s of [-1, 1]) { add(r, sph(0.015, 6, 4), dark, [0.05 * s, 1.86, 0.54]); if (DET >= 3) add(r, sph(0.07, 8, 6), pink, [0.28 * s, 1.78, 0.38], [1, 0.6, 0.3]); }
+    if (DET >= 4 && sp.fur) for (let i = 0; i < 3; i++) add(r, sph(0.03, 6, 5), accent, [0, 0.75 + i * 0.2, 0.52]);
+  } else if (sp.kind === 'quad') {
+    const r = ud.rig; ud.legs.forEach(l => { add(l.p, sph(0.13, 8, 6), mat(sp.body, 0.9), [0, -0.12, 0], [1, 1.3, 1]); add(l.p, cyl(0.12, 0.13, 0.03, 8), accent, [0, -0.78, 0]); });
+    for (const x of [-1, 1]) add(r, sph(0.34, 10, 8), mat(sp.body, 0.9), [0.2 * x, 1.12, -0.5], [0.7, 1, 1.1]);
+    if (DET >= 3) add(r, tor(0.46, 0.02), mat(sp.accent ?? 0xffffff, 0.9), [0, 1.1, 0.35], [1, 1, 1], [0, Math.PI / 2, 0]);
+    if (DET >= 4) for (let i = 0; i < 14; i++) add(r, cone(0.05, 0.14, 4), mat(sp.body, 0.95), [Math.sin(i * 1.3) * 0.15, 1.52 - i * 0.012, 0.7 - i * 0.12]);
+  } else {
+    const r = ud.rig; if (DET >= 3) for (let i = 0; i < 6; i++) add(r, sph(0.035, 6, 5), mat(0xc8c8d0, 0.3, 0.9), [Math.sin(i * 1.05) * 0.4, 0.2 + (i % 3) * 0.28, 0.5], [1, 1, 0.5]);
+    if (DET >= 2) add(r, sph(0.1, 8, 6), mat(0xffffff, 0.1), [-0.25, 1.2, 0.3], [1, 0.4, 0.2]);
+  }
+}
+
 /** Builds a cast member. Animated by `animateCast`. */
-export function createCast(sp: CastSpec): THREE.Group {
-  const g = new THREE.Group(); const rig = new THREE.Group(); g.add(rig); const ud: Ud = { legs: [], arms: [], rig }; g.userData = { cast: sp, ud };
+export function createCast(sp: CastSpec, D = 3): THREE.Group {
+  DET = D; curLid = sp.skin ?? sp.body; curBlink = [];
+  const g = new THREE.Group(); const rig = new THREE.Group(); g.add(rig); const ud: Ud = { legs: [], arms: [], rig }; g.userData = { cast: sp, ud }; const blink = curBlink; (ud as Ud & { blink: THREE.Object3D[] }).blink = blink;
   if (sp.kind === 'human') humanoid(sp, ud); else if (sp.kind === 'quad') quadruped(sp, ud); else if (sp.kind === 'animal') animalBiped(sp, ud); else objectToy(sp, ud);
+  if (DET >= 2) detail(sp, ud);
   const sc = (sp.scale ?? 1) * 1.35; g.scale.setScalar(sc);
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.9, 18), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; g.add(blob);
   g.traverse(o => { o.castShadow = true; });
   return g;
 }
 export function animateCast(g: THREE.Group, t: number, moving: boolean, talking: boolean) {
-  const ud = g.userData.ud as Ud | undefined; if (!ud) return; const w = moving ? 1 : 0; const ph = t * 7;
+  const ud = g.userData.ud as (Ud & { blink?: THREE.Object3D[] }) | undefined; if (!ud) return;
+  const bp = (t * 0.4 + g.id * 0.37) % 1; const bl = bp > 0.94 ? 0.1 : 1; ud.blink?.forEach(e => { e.scale.y += (bl - e.scale.y) * 0.6; }); ud.rig.scale.y = 1 + Math.sin(t * 1.6 + g.id) * 0.012; const w = moving ? 1 : 0; const ph = t * 7;
   ud.legs.forEach(l => { l.p.rotation.x = Math.sin(ph + (l.s > 0 ? 0 : Math.PI)) * 0.7 * w; });
   ud.arms.forEach(a => { a.p.rotation.x = talking ? -0.8 + Math.sin(t * 8 + a.s) * 0.3 : -Math.sin(ph + (a.s > 0 ? 0 : Math.PI)) * 0.5 * w; });
   ud.rig.position.y = Math.abs(Math.sin(ph)) * 0.08 * w + Math.sin(t * 2) * 0.02; ud.rig.rotation.z = Math.sin(ph) * 0.04 * w;

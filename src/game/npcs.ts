@@ -31,7 +31,7 @@ export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1
   }
   const n = Math.min(2, Math.max(1, Math.round(count / 3)));
   for (let k = 0; k < n; k++) {
-    const sp = CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
+    const sp = CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp, D); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
     g.position.set(x, heightAt(x, z), z); parent.add(g);
     out.push({ mesh: g, name: sp.name, cast: sp, line: `${sp.line}\n\n(${sp.show}, visiting ${s.name})`, home: g.position.clone(), t: r() * 10, speed: 0.35 + r() * 0.3 });
   }
