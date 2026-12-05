@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CELL, GRID, SCENES, mulberry32, type SceneDef, type Biome } from '../data/scenes';
 import { decorate } from './decor';
+import { addClutter } from './detail';
+import { getGfx, type Gfx } from './graphics';
 
 const PALETTE: Record<Biome, { ground: number; accent: number; prop: number }> = {
   peak: { ground: 0xe8f1ff, accent: 0x8aa0c8, prop: 0x9fb3d9 }, woods: { ground: 0xd5ecd8, accent: 0x2f7d4a, prop: 0x1f5f3a },
@@ -22,32 +24,32 @@ interface Chunk { group: THREE.Group; scene: SceneDef; items: Interactable[]; sp
 export class World {
   root = new THREE.Group(); chunks = new Map<number, Chunk>(); mats = new Map<string, THREE.Material>();
   geos = { cone: new THREE.ConeGeometry(1, 1, 7), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 10, 8) };
-  quality = 1;
+  gfx: Gfx = getGfx('ultra'); get quality() { return this.gfx.props; }
   constructor(public three: THREE.Scene) { three.add(this.root); }
   mat(c: number, rough = 0.8, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = this.mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0x000000, emissiveIntensity: emissive }); this.mats.set(k, m); } return m; }
 
   build(scene: SceneDef): Chunk {
     const g = new THREE.Group(); const pal = PALETTE[scene.biome]; const rnd = mulberry32(scene.seed);
-    const ox = scene.gx * CELL, oz = scene.gz * CELL; const seg = Math.round(40 * this.quality);
+    const ox = scene.gx * CELL, oz = scene.gz * CELL; const seg = this.gfx.seg;
     const geo = new THREE.PlaneGeometry(CELL, CELL, seg, seg); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position as THREE.BufferAttribute; const col = new Float32Array(p.count * 3); const base = new THREE.Color(pal.ground), acc = new THREE.Color(pal.accent);
-    for (let i = 0; i < p.count; i++) { const wx = p.getX(i) + ox + CELL / 2, wz = p.getZ(i) + oz + CELL / 2; const h = heightAt(wx, wz); p.setY(i, h); const t = Math.min(1, Math.max(0, (Math.sin(wx * 0.11) * Math.cos(wz * 0.09) + 1) * 0.12)); const cc = base.clone().lerp(acc, t); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
+    for (let i = 0; i < p.count; i++) { const wx = p.getX(i) + ox + CELL / 2, wz = p.getZ(i) + oz + CELL / 2; const h = heightAt(wx, wz); p.setY(i, h); const t = Math.min(1, Math.max(0, (Math.sin(wx * 0.11) * Math.cos(wz * 0.09) + 1) * 0.12)); const nz = (Math.sin(wx * 1.7) * Math.cos(wz * 1.3) + Math.sin(wx * 4.1 + wz * 3.3)) * 0.025 * (this.gfx.seg / 40); const cc = base.clone().lerp(acc, t).offsetHSL(0, 0, nz); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); ground.position.set(ox + CELL / 2, 0, oz + CELL / 2); ground.receiveShadow = true; g.add(ground);
 
     // instanced props, varied by biome so every scene reads differently
-    const n = Math.round(scene.props * (0.6 + 0.4 * this.quality)); const spots: { x: number; z: number; s: number; r: number }[] = [];
+    const n = Math.round(scene.props * this.gfx.props); const spots: { x: number; z: number; s: number; r: number }[] = [];
     for (let i = 0; i < n; i++) spots.push({ x: ox + 6 + rnd() * (CELL - 12), z: oz + 6 + rnd() * (CELL - 12), s: 0.7 + rnd() * 1.6, r: rnd() * 6.28 });
     const trunk = new THREE.InstancedMesh(this.geos.cyl, this.mat(0x6b4a2f), n), top = new THREE.InstancedMesh(this.geos.cone, this.mat(pal.prop, 0.6), n), cap = new THREE.InstancedMesh(this.geos.sph, this.mat(pal.accent, 0.4, 0.15), n); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     spots.forEach((s, i) => { const y = heightAt(s.x, s.z); const tall = scene.biome === 'woods' || scene.biome === 'marsh' ? 7 : scene.biome === 'workshop' ? 5 : 4; const lean = (rnd() - 0.5) * 0.5; // Seussian crooked lean
       e.set(lean, s.r, lean * 0.8); q.setFromEuler(e); m.compose(v.set(s.x, y + tall * s.s * 0.25, s.z), q, sc.set(0.35 * s.s, tall * s.s * 0.5, 0.35 * s.s)); trunk.setMatrixAt(i, m);
       m.compose(v.set(s.x + lean * tall * s.s * 0.4, y + tall * s.s * 0.9, s.z), q, sc.set(1.8 * s.s, tall * s.s * 0.9, 1.8 * s.s)); top.setMatrixAt(i, m);
       m.compose(v.set(s.x + lean * tall * s.s * 0.6, y + tall * s.s * 1.45, s.z), q, sc.set(0.4 * s.s, 0.4 * s.s, 0.4 * s.s)); cap.setMatrixAt(i, m); });
-    [trunk, top, cap].forEach(x => { x.castShadow = this.quality > 0.7; g.add(x); });
+    [trunk, top, cap].forEach(x => { x.castShadow = this.gfx.shadows; g.add(x); });
 
     // a crooked landmark per scene
     const lm = new THREE.Group(); const lx = ox + CELL / 2 + (rnd() - 0.5) * 30, lz = oz + CELL / 2 + (rnd() - 0.5) * 30, ly = heightAt(lx, lz);
     const body = new THREE.Mesh(this.geos.box, this.mat(pal.accent, 0.6)); body.scale.set(8 + rnd() * 6, 10 + rnd() * 10, 8 + rnd() * 6); body.position.y = body.scale.y / 2; const roof = new THREE.Mesh(this.geos.cone, this.mat(0xc8102e, 0.5)); roof.scale.set(body.scale.x * 0.8, 8 + rnd() * 6, body.scale.z * 0.8); roof.position.y = body.scale.y + roof.scale.y / 2; roof.rotation.z = (rnd() - 0.5) * 0.3;
-    lm.add(body, roof); lm.position.set(lx, ly, lz); lm.rotation.set((rnd() - 0.5) * 0.18, rnd() * 6, (rnd() - 0.5) * 0.18); lm.traverse(o => { o.castShadow = this.quality > 0.7; }); g.add(lm);
+    lm.add(body, roof); lm.position.set(lx, ly, lz); lm.rotation.set((rnd() - 0.5) * 0.18, rnd() * 6, (rnd() - 0.5) * 0.18); lm.traverse(o => { o.castShadow = this.gfx.shadows; }); g.add(lm);
     // string lights between prop positions
     for (let i = 0; i < Math.min(6, n - 1); i++) { const a = spots[i], b = spots[i + 1]; const pts: THREE.Vector3[] = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * t, Math.max(heightAt(a.x, a.z), heightAt(b.x, b.z)) + 6 - Math.sin(t * Math.PI) * -1.5, a.z + (b.z - a.z) * t)); } g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffe48a }))); }
 
@@ -56,11 +58,12 @@ export class World {
     if (scene.minigame !== 'none') mk('minigame', ox + CELL / 2 + 10, oz + CELL / 2 + 10, 0xff4f78, `mg-${scene.id}`, 2.2);
     mk('story', ox + CELL / 2, oz + CELL / 2 - 12, 0x6bff9e, `story-${scene.id}`, 1.8);
     for (let i = 0; i < scene.stars; i++) mk('star', ox + 15 + rnd() * (CELL - 30), oz + 15 + rnd() * (CELL - 30), 0xffd35a, `star-${scene.id}-${i}`, 0.9);
-    const spinners = decorate(g, scene, rnd, this.quality); this.root.add(g); return { group: g, scene, items, spinners };
+    const spinners = decorate(g, scene, rnd, this.quality); addClutter(g, scene, rnd, this.gfx); this.root.add(g); return { group: g, scene, items, spinners };
   }
 
+  rebuild() { for (const c of this.chunks.values()) this.root.remove(c.group); this.chunks.clear(); }
   update(px: number, pz: number, collected: Set<string>) {
-    const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); const need = new Set<number>(); const radius = this.quality > 0.7 ? 2 : 1;
+    const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); const need = new Set<number>(); const radius = this.gfx.radius;
     for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) { const gx = cx + dx, gz = cz + dz; if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) continue; const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (!s) continue; need.add(s.id); if (!this.chunks.has(s.id)) { const c = this.build(s); this.chunks.set(s.id, c); c.items.forEach(i => { if (collected.has(i.id)) { i.taken = true; i.mesh.visible = false; } }); } }
     for (const [id, c] of this.chunks) if (!need.has(id)) { this.root.remove(c.group); c.group.traverse(o => { const mm = o as THREE.Mesh; if (mm.geometry && !Object.values(this.geos).includes(mm.geometry as never)) mm.geometry.dispose(); }); this.chunks.delete(id); }
   }

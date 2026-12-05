@@ -8,6 +8,7 @@ import { SCENES, CELL, sceneAt, type SceneDef } from './data/scenes';
 import { ACTS, BEATS, endingFor } from './data/story';
 import { World, heightAt, WORLD_SIZE } from './game/world';
 import { audio } from './game/audio';
+import { getGfx, GFX_ORDER, PRESETS } from './game/graphics';
 import { emptySave, loadSave, writeSave, medalFor, type SaveData } from './game/save';
 import { MINIGAMES } from './minigames/games';
 import { Atmosphere } from './game/atmosphere';
@@ -19,27 +20,27 @@ import { createGrumble, createJax, type Pose } from './game/characters';
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $('game') as HTMLCanvasElement;
 const coarse = matchMedia('(pointer:coarse)').matches;
-let low = coarse || (navigator.hardwareConcurrency ?? 4) <= 4; const quality = low ? 0.55 : 1;
-$('quality').textContent = `Graphics: ${low ? 'Light (auto)' : 'High (auto)'}`;
+const gfx = getGfx(loadSave()?.settings.graphics); const low = !gfx.shadows; void coarse;
+{ const sel = $('gfx') as HTMLSelectElement; sel.innerHTML = GFX_ORDER.map(id => `<option value="${id}" ${id === gfx.id ? 'selected' : ''}>${PRESETS[id].label}${id === 'ultra' ? ' (default)' : ''}</option>`).join(''); sel.onchange = () => { const sv = loadSave() ?? emptySave(); sv.settings.graphics = sel.value; writeSave(sv); location.reload(); }; }
 UI.injectCss(); const hudEls = UI.mountHud();
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance' });
-let pr = Math.min(devicePixelRatio, low ? 1 : 1.75); renderer.setPixelRatio(pr); renderer.shadowMap.enabled = !low; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.aa, powerPreference: 'high-performance' });
+let pr = Math.min(devicePixelRatio, gfx.pr); renderer.setPixelRatio(pr); renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14204f); scene.fog = new THREE.FogExp2(0x2a3c7a, 0.003);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.5, gfx.far);
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6a5a88, 1.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe2b0, 2.1); sun.position.set(-80, 120, 60); sun.castShadow = !low; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
-const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), low ? 0 : 0.45, 0.6, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
+const sun = new THREE.DirectionalLight(0xffe2b0, 2.1); sun.position.set(-80, 120, 60); sun.castShadow = gfx.shadows; sun.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), gfx.bloom, 0.6, 0.85); if (gfx.bloom > 0) composer.addPass(bloom); composer.addPass(new OutputPass());
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-const atmo = new Atmosphere(scene, hemi, sun, low);
+const atmo = new Atmosphere(scene, hemi, sun, gfx.particles);
 // twinkling stars
 { const g = new THREE.BufferGeometry(); const p: number[] = []; for (let i = 0; i < 700; i++) { const a = Math.random() * 6.28, b = Math.random() * 1.2; p.push(Math.cos(a) * Math.cos(b) * 700, Math.sin(b) * 700 + 40, Math.sin(a) * Math.cos(b) * 700); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); (window as any).__stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2, fog: false, transparent: true })); scene.add((window as any).__stars); }
-const SN = low ? 900 : 2600; const snowPos = new Float32Array(SN * 3); for (let i = 0; i < SN; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 120; snowPos[i * 3 + 1] = Math.random() * 60; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120; }
+const SN = gfx.snow; const snowPos = new Float32Array(SN * 3); for (let i = 0; i < SN; i++) { snowPos[i * 3] = (Math.random() - 0.5) * (gfx.id === 'super' ? 170 : 120); snowPos[i * 3 + 1] = Math.random() * 60; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120; }
 const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3)); const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.85, depthWrite: false })); scene.add(snow);
 const trail: { m: THREE.Mesh; life: number }[] = []; const trailGeo = new THREE.SphereGeometry(0.25, 6, 5), trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
-const world = new World(scene); world.quality = quality;
+const world = new World(scene); world.gfx = gfx;
 
 const grumble = createGrumble(), jaxRig = createJax(); const player = grumble.group; const pickle = jaxRig.group; scene.add(player, pickle);
 function setHat(id: string) { grumble.setHat?.(null); const red = new THREE.MeshStandardMaterial({ color: 0xc8102e }), gold = new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffd35a, emissiveIntensity: 0.5 }); const g = new THREE.Group();
@@ -69,7 +70,7 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); keys.add(k); if (!started) return;
   if (k.length === 1) { secretCode = (secretCode + k).slice(-6); if (secretCode.endsWith('jax')) { toast('Jax does a happy spin! (secret: +2 Merry)'); save.merry += 2; wave = 2; audio.sfx('bark'); secretCode = ''; } }
   if (inDialog && (k === 'e' || k === ' ' || k === 'enter')) { nextLine(); return; }
-  if (k === 'escape') { if (inMG) { quitMG(); return; } if (UI.isPanelOpen()) { UI.hidePanels(); paused = false; return; } paused = !paused; if (paused) UI.showPause(save, applySettings, () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, id => { save.hat = id; setHat(id); }, () => { UI.hidePanels(); paused = false; }); else UI.hidePanels(); return; }
+  if (k === 'escape') { if (inMG) { quitMG(); return; } if (UI.isPanelOpen()) { UI.hidePanels(); paused = false; return; } paused = !paused; if (paused) UI.showPause(save, applySettings, (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, id => { save.hat = id; setHat(id); }, () => { UI.hidePanels(); paused = false; }); else UI.hidePanels(); return; }
   if (inMG) return;
   if (k === 'e') interact(); if (k === 'p') { photo = !photo; $('hud').style.display = photo ? 'none' : 'block'; ['compass', 'minimap', 'fps'].forEach(i => $(i).style.display = photo ? 'none' : 'block'); } if (k === 'v') { filt = (filt + 1) % FILTERS.length; canvas.style.filter = FILTERS[filt]; toast(['Filter: none', 'Filter: storybook sepia', 'Filter: noir', 'Filter: vivid', 'Filter: dreamy'][filt]); }
   if (k === 'm') toggleMap(); if (k === 'n') { audio.toggle(); toast('Music toggled'); } if (k === 't') { atmo.setTime(atmo.night > 0.5 ? 0.3 : 0.75); toast('Time skipped'); }
@@ -142,9 +143,9 @@ function endMG(id: string, th: [number, number, number], score: number, itemId: 
   say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} Need ${th[Math.min(2, m)]} for the next medal.`]); void id; checkProgress(); persist();
 }
 function toggleMap() {
-  let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 560; el.height = 560; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;max-width:92vmin;max-height:92vmin'; document.body.appendChild(el);
+  let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 1024; el.height = 1024; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;width:min(92vmin,880px);height:min(92vmin,880px)'; document.body.appendChild(el);
     el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && save.visited.includes(s.id)) { pos.set(gx * CELL + CELL / 2, heightAt(gx * CELL + CELL / 2, gz * CELL + CELL / 2) + 1, gz * CELL + CELL / 2); vy = 0; toast(`Chimney-pipe to ${s.name}`); toggleMap(); } else toast('Visit a scene first to unlock fast travel'); }; }
-  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; if (mapOn) UI.drawBigMap(el, pos.x, pos.z, save);
+  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
 }
 
 const tmp = new THREE.Vector3(); let t0 = performance.now(); let wasGrounded = false; let nextShake = 0;
@@ -176,7 +177,7 @@ function frame(now: number) {
     player.position.copy(pos); player.rotation.y = yaw + (wave > 1.5 ? clock * 10 : 0); const gp: Pose = { speed: sp, grounded, vy, wave, glide: keys.has(' ') && !grounded && vy < 0 && glide > 0, merry: save.merry, dash: dash > 0, talking: inDialog, t: clock, dt }; grumble.update(gp);
     { const dx = pos.x - pickle.position.x, dz = pos.z - pickle.position.z, d = Math.hypot(dx, dz); const ox = pickle.position.x, oz = pickle.position.z; const want = d > 4 ? Math.min(d - 3.5, (d > 14 ? 20 : 12) * dt) : 0; if (want > 0) { pickle.position.x += dx / d * want; pickle.position.z += dz / d * want; } if (d > 45) { pickle.position.x = pos.x - 3; pickle.position.z = pos.z - 3; } pickle.position.y = heightAt(pickle.position.x, pickle.position.z); const js = Math.hypot(pickle.position.x - ox, pickle.position.z - oz) / Math.max(dt, 0.001); const tgt = js > 1 ? Math.atan2(pickle.position.x - ox, pickle.position.z - oz) : Math.atan2(dx, dz); let da = tgt - pickle.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); pickle.rotation.y += da * Math.min(1, dt * 8); jaxRig.update({ speed: js, grounded: true, vy: 0, wave: sniffT > 0 ? 1 : 0, glide: false, merry: save.merry, dash: false, talking: false, t: clock, dt }); }
     if (sc && sc.id !== lastScene) { lastScene = sc.id; audio.setBiome(sc.biome); if (!save.visited.includes(sc.id)) { save.visited.push(sc.id); toast(`${sc.regionName}: ${sc.name}`); checkProgress(); persist(); } (scene.fog as THREE.FogExp2).density = { clear: 0.0018, snow: 0.003, blizzard: 0.009, fog: 0.012 }[sc.weather]; audio.setWind(sc.weather === 'blizzard' ? 1 : sc.weather === 'snow' ? 0.4 : 0.15); }
-    if (sc && npcScene !== sc.id) { npcScene = sc.id; npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, sc.biome === 'square' ? 8 : 4); }
+    if (sc && npcScene !== sc.id) { npcScene = sc.id; npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs))); }
     updateNpcs(npcs, dt, pos, reduced);
     world.update(pos.x, pos.z, collected); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
@@ -203,3 +204,4 @@ requestAnimationFrame(frame);
 function begin(cont: boolean) { if (!cont) { save = emptySave(); rebuildCollected(); } pos.set(save.pos[0], heightAt(save.pos[0], save.pos[2]) + 1, save.pos[2]); started = true; $('title').style.display = 'none'; audio.start(); audio.startWind(); applySettings(); setHat(save.hat); if (!cont) { afterDialog = () => { save.beats.push('wake'); persist(); toast('Press H any time for controls'); }; say('Narrator', BEATS[0].lines); } (window as any).__game = { save, pos, SCENES }; }
 $('start').onclick = () => begin(false); { const s = loadSave(); if (s && s.beats.length + s.visited.length > 0) { ($('cont') as HTMLElement).style.display = ''; $('cont').onclick = () => begin(true); } }
 void WORLD_SIZE; void low;
+if (sessionStorage.getItem('autocont') && loadSave()) { sessionStorage.removeItem('autocont'); begin(true); }

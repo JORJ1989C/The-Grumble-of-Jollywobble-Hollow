@@ -16,3 +16,8 @@ Controls: WASD move, Shift run, Space jump (hold in the air to glide), E interac
 
 ## Honest status
 This is a first vertical build, not AAA. See `KNOWN_ISSUES.md`. The original one-shot prompt is in `docs/ONESHOT_PROMPT.md`.
+
+## Graphics modes
+Potato, Low, Medium, High, Ultra (default) and Super Computer. Pick one on the title screen or in the pause menu (the game reloads and continues from your save). They change render resolution, shadow quality, bloom, terrain mesh density (14 to 160 segments per scene), prop density, ground clutter (rocks, grass blades, snow drifts, berries, pebbles, flowers: none up to 10x), snow particles, view distance and load radius.
+
+The M map is a shaded terrain map with contour lines, fog of war, per-scene star, minigame and story markers, an objective ping, a compass and a scale bar.
