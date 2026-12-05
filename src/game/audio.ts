@@ -4,11 +4,11 @@ const BASE: Record<string, number> = { peak: 220, woods: 196, marsh: 261.6, squa
 export class Audio {
   ctx: AudioContext | null = null; master!: GainNode; biome = 'peak'; timer = 0; step = 0; muted = false; intensity = 0;
   start() {
-    if (this.ctx) return; this.ctx = new AudioContext(); this.master = this.ctx.createGain(); this.master.gain.value = 0.25; this.master.connect(this.ctx.destination);
+    if (this.ctx) return; this.ctx = new AudioContext(); this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
     this.timer = window.setInterval(() => this.tick(), 420);
   }
   setBiome(b: string) { this.biome = b; }
-  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : 0.25; }
+  toggle() { this.muted = !this.muted; if (this.master) this.master.gain.value = this.muted ? 0 : this.vol; }
   note(freq: number, dur = 0.35, type: OscillatorType = 'triangle', vol = 0.3, when = 0) {
     if (!this.ctx) return; const t = this.ctx.currentTime + when; const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
     o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -16,13 +16,19 @@ export class Audio {
   }
   tick() {
     if (!this.ctx) return; const base = BASE[this.biome] ?? 220; this.step++;
-    const pat = [0, 2, 4, 2, 3, 5, 4, 1];
+    const pat = this.night > 0.5 ? [0, 2, 1, 2, 0, 3, 2, 1] : [0, 2, 4, 2, 3, 5, 4, 1];
     this.note(base * Math.pow(2, SCALE[pat[this.step % 8]] / 12), 0.5, 'triangle', 0.22);
     if (this.step % 4 === 0) this.note(base / 2, 1.6, 'sine', 0.2);
     if (this.step % 2 === 1) this.note(base * 4 * Math.pow(2, SCALE[(this.step * 3) % 5] / 12), 0.12, 'sine', 0.05 + this.intensity * 0.05); // sleigh-bell sparkle
   }
-  sfx(kind: 'star' | 'hit' | 'miss' | 'win' | 'jump' | 'talk') {
-    const m = { star: [880, 1320], hit: [440, 660], miss: [180, 140], win: [523, 659, 784, 1047], jump: [330, 440], talk: [300 + Math.random() * 200] }[kind];
+  setVolume(v: number) { if (this.master && !this.muted) this.master.gain.value = v; this.vol = v; }
+  vol = 0.25; windGain: GainNode | null = null;
+  startWind() { if (!this.ctx || this.windGain) return; const len = this.ctx.sampleRate * 2; const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const d = buf.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0.15; src.connect(f); f.connect(this.windGain); this.windGain.connect(this.master); src.start(); }
+  setWind(strength: number) { if (this.windGain && this.ctx) this.windGain.gain.setTargetAtTime(0.05 + strength * 0.4, this.ctx.currentTime, 0.5); }
+  setNight(n: number) { this.night = n; } night = 0;
+  footstep(speed: number) { if (!this.ctx) return; const o = this.ctx.createBufferSource(); const b = this.ctx.createBuffer(1, 2205, this.ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 500) * 0.5; o.buffer = b; const g = this.ctx.createGain(); g.gain.value = 0.12 * Math.min(1.5, speed / 9); const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 800; o.connect(f); f.connect(g); g.connect(this.master); o.start(); }
+  sfx(kind: 'star' | 'hit' | 'miss' | 'win' | 'jump' | 'talk' | 'bark' | 'click' | 'land' | 'dash' | 'achieve' | 'throw' | 'splat') {
+    const m = { star: [880, 1320], hit: [440, 660], miss: [180, 140], win: [523, 659, 784, 1047], jump: [330, 440], talk: [300 + Math.random() * 200], bark: [220, 330, 200], click: [660], land: [110, 90], dash: [200, 400, 600], achieve: [523, 659, 784, 1047, 1319], throw: [500, 350], splat: [150, 100] }[kind];
     m.forEach((f, i) => this.note(f, 0.18, kind === 'miss' ? 'sawtooth' : 'square', 0.12, i * 0.08));
   }
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL, GRID, SCENES, mulberry32, type SceneDef, type Biome } from '../data/scenes';
+import { decorate } from './decor';
 
 const PALETTE: Record<Biome, { ground: number; accent: number; prop: number }> = {
   peak: { ground: 0xe8f1ff, accent: 0x8aa0c8, prop: 0x9fb3d9 }, woods: { ground: 0xd5ecd8, accent: 0x2f7d4a, prop: 0x1f5f3a },
@@ -16,7 +17,7 @@ export function heightAt(x: number, z: number): number {
 }
 
 export interface Interactable { kind: 'minigame' | 'story' | 'star'; pos: THREE.Vector3; mesh: THREE.Object3D; scene: SceneDef; id: string; taken?: boolean }
-interface Chunk { group: THREE.Group; scene: SceneDef; items: Interactable[] }
+interface Chunk { group: THREE.Group; scene: SceneDef; items: Interactable[]; spinners: THREE.Object3D[] }
 
 export class World {
   root = new THREE.Group(); chunks = new Map<number, Chunk>(); mats = new Map<string, THREE.Material>();
@@ -55,7 +56,7 @@ export class World {
     if (scene.minigame !== 'none') mk('minigame', ox + CELL / 2 + 10, oz + CELL / 2 + 10, 0xff4f78, `mg-${scene.id}`, 2.2);
     mk('story', ox + CELL / 2, oz + CELL / 2 - 12, 0x6bff9e, `story-${scene.id}`, 1.8);
     for (let i = 0; i < scene.stars; i++) mk('star', ox + 15 + rnd() * (CELL - 30), oz + 15 + rnd() * (CELL - 30), 0xffd35a, `star-${scene.id}-${i}`, 0.9);
-    this.root.add(g); return { group: g, scene, items };
+    const spinners = decorate(g, scene, rnd, this.quality); this.root.add(g); return { group: g, scene, items, spinners };
   }
 
   update(px: number, pz: number, collected: Set<string>) {
@@ -64,6 +65,7 @@ export class World {
     for (const [id, c] of this.chunks) if (!need.has(id)) { this.root.remove(c.group); c.group.traverse(o => { const mm = o as THREE.Mesh; if (mm.geometry && !Object.values(this.geos).includes(mm.geometry as never)) mm.geometry.dispose(); }); this.chunks.delete(id); }
   }
   nearest(p: THREE.Vector3, range = 6): Interactable | null { let best: Interactable | null = null, bd = range; for (const c of this.chunks.values()) for (const i of c.items) { if (i.taken) continue; const d = i.pos.distanceTo(p); if (d < bd) { bd = d; best = i; } } return best; }
-  animate(t: number) { for (const c of this.chunks.values()) for (const i of c.items) if (!i.taken) { i.mesh.rotation.y = t; if (i.kind === 'star') i.mesh.position.y = i.pos.y + Math.sin(t * 2 + i.pos.x) * 0.4; } }
+  animate(t: number, dt = 0.016) { for (const c of this.chunks.values()) { for (const o of c.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; if (o.userData.spinZ) o.rotation.z += o.userData.spinZ * dt; } }
+    for (const c of this.chunks.values()) for (const i of c.items) if (!i.taken) { i.mesh.rotation.y = t; if (i.kind === 'star') i.mesh.position.y = i.pos.y + Math.sin(t * 2 + i.pos.x) * 0.4; } }
 }
 export const WORLD_SIZE = CELL * GRID;
