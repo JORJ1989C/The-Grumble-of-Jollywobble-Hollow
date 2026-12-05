@@ -1,6 +1,6 @@
 // 100 authored scene definitions: 10 regions x 10 scenes. Each scene has its own hook, props and activity.
 export type Biome = 'peak' | 'woods' | 'marsh' | 'square' | 'workshop' | 'lake' | 'hills' | 'docks' | 'caves' | 'heights';
-export type MiniGameId = 'snowball' | 'stardash' | 'carol' | 'cookie' | 'none';
+export type MiniGameId = 'snowball' | 'stardash' | 'carol' | 'cookie' | 'chimes' | 'stacker' | 'fishing' | 'slalom' | 'lanterns' | 'wrap' | 'none';
 export interface SceneDef {
   id: number; region: number; regionName: string; biome: Biome; name: string;
   gx: number; gz: number; seed: number; hook: string; minigame: MiniGameId;
@@ -55,7 +55,7 @@ export const REGIONS: { name: string; biome: Biome; scenes: [string, string][]; 
     ['Reindeer-ish Ranch', 'Befriend the odd deer-things.'], ['The Last Gift Gate', 'Return a stolen gift.'], ['Heart Hill', 'Grumble\'s heart moment.'], ['Glimmermas Eve Feast', 'The finale feast.'] ] },
 ];
 
-const MG_CYCLE: MiniGameId[] = ['snowball', 'stardash', 'carol', 'cookie', 'none'];
+const MG_CYCLE: MiniGameId[] = ['snowball', 'stardash', 'carol', 'cookie', 'chimes', 'stacker', 'fishing', 'slalom', 'lanterns', 'wrap'];
 const WEATHER: SceneDef['weather'][] = ['snow', 'clear', 'snow', 'blizzard', 'fog'];
 
 /** Deterministic PRNG */

@@ -10,7 +10,7 @@ Controls: WASD move, Shift run, Space jump (hold in the air to glide), E interac
 ## What is in the game (measured, not promised)
 - 100 distinct scenes in 10 regions, streamed as one open world, with 300 Glimmer Stars.
 - 8-act story with 22 beats and 4 endings.
-- 4 minigames (Snowball Alley, Star Dash, Carol Duel, Cookie Rush) in 80 scenes.
+- 10 minigames (snowball, star dash, carol duel, cookie rush, chime memory, snowman stacker, fishing, sled slalom, lantern lighting, gift wrap) across 80 scenes.
 - Procedural music and sound, save/load, map with fog of war, photo mode, quality auto-detect.
 - Tests: `npm test` (scene engine, story order, saves, medals).
 

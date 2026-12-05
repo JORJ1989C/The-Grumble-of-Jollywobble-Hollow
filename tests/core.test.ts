@@ -26,4 +26,6 @@ describe('save + scoring', () => {
   it('round-trips a save', () => { const store: Record<string, string> = {}; const s = emptySave(); s.merry = 7; writeSave(s, { setItem: (k, v) => { store[k] = v; } }); expect(loadSave({ getItem: k => store[k] ?? null })?.merry).toBe(7); });
   it('survives a corrupt save', () => expect(loadSave({ getItem: () => '{nope' })).toBeNull());
 });
-describe('minigames', () => { it('registers the playable set', () => { expect(Object.keys(MINIGAMES).sort()).toEqual(['carol', 'cookie', 'snowball', 'stardash']); Object.values(MINIGAMES).forEach(g => expect(g.thresholds[0]).toBeLessThan(g.thresholds[2])); }); });
+describe('minigames', () => { it('registers the playable set', () => { expect(Object.keys(MINIGAMES).sort()).toEqual(['carol', 'chimes', 'cookie', 'fishing', 'lanterns', 'slalom', 'snowball', 'stacker', 'stardash', 'wrap']); Object.values(MINIGAMES).forEach(g => expect(g.thresholds[0]).toBeLessThan(g.thresholds[2])); }); });
+
+describe('coverage', () => { it('every scene minigame is registered', () => SCENES.filter(s => s.minigame !== 'none').forEach(s => expect(MINIGAMES[s.minigame]).toBeDefined())); it('uses all 10 minigames', () => expect(new Set(SCENES.map(s => s.minigame).filter(m => m !== 'none')).size).toBe(10)); });

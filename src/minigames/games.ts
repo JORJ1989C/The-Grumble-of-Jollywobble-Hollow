@@ -1,5 +1,6 @@
 import type { MiniGame } from './types';
 import { audio } from '../game/audio';
+import { chimes, stacker, fishing, slalom, lanterns, wrap } from './games2';
 const R = Math.random;
 
 export const snowball: MiniGame = {
@@ -64,4 +65,4 @@ export const cookie: MiniGame = {
     };
   },
 };
-export const MINIGAMES: Record<string, MiniGame> = { snowball, stardash, carol, cookie };
+export const MINIGAMES: Record<string, MiniGame> = { snowball, stardash, carol, cookie, chimes, stacker, fishing, slalom, lanterns, wrap };
