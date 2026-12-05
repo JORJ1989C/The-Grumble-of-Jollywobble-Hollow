@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paperTexture } from './cozy';
 
 /** Guest characters from classic Christmas specials, built as procedural models (felt, plush, wood, tin).
  *  Fan tribute only: no original artwork, models or dialogue are used. All lines below are original. */
@@ -211,9 +212,8 @@ CAST.push(...CAST2);
 // ---------- procedural model builders ----------
 let DET = 3; let curLid = 0xf3c9a3; let curBlink: THREE.Object3D[] = [];
 const KS = [0.6, 0.8, 1, 1.4, 1.8, 2.2, 2.6]; const K = () => KS[Math.max(0, Math.min(6, DET))];
-let feltTex: THREE.CanvasTexture | null = null;
-function felt() { if (feltTex || typeof document === 'undefined') return feltTex; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; const im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 120; const w = 128 + Math.sin(i * 0.013) * 30; const g = Math.max(0, Math.min(255, (v + w) / 2)); im.data[i] = im.data[i + 1] = im.data[i + 2] = g; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); feltTex = new THREE.CanvasTexture(c); feltTex.wrapS = feltTex.wrapT = THREE.RepeatWrapping; feltTex.repeat.set(3, 3); return feltTex; }
-const mat = (c: number, r = 0.95, m = 0) => { const mm = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (DET >= 3 && r >= 0.7 && m === 0) { const t = felt(); if (t) { mm.bumpMap = t; mm.bumpScale = DET >= 5 ? 1.4 : 0.8; } } return mm; };
+function felt() { return paperTexture(); }
+const mat = (c: number, r = 0.95, m = 0) => { const mm = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); if (DET >= 2 && r >= 0.5 && m === 0) { mm.roughness = Math.min(r, 0.6); const t = felt(); if (t) { mm.bumpMap = t; mm.bumpScale = DET >= 5 ? 1.6 : 1.1; } } return mm; };
 const glow = (c: number) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.3 });
 function add(p: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, pos: [number, number, number] = [0, 0, 0], sc: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]) { const o = new THREE.Mesh(geo, m); o.position.set(...pos); o.scale.set(...sc); o.rotation.set(...rot); o.castShadow = true; p.add(o); return o; }
 const sph = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, Math.round(w * K()), Math.round(h * K())), cap = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, Math.round(4 * K()), Math.round(10 * K())), cone = (r: number, h: number, s = 10) => new THREE.ConeGeometry(r, h, Math.max(3, Math.round(s * K()))), box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, s = 12) => new THREE.CylinderGeometry(a, b, h, Math.max(5, Math.round(s * K()))), tor = (r: number, t: number) => new THREE.TorusGeometry(r, t, Math.round(8 * K()), Math.round(18 * K()));

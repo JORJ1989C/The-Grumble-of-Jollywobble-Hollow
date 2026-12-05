@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { paperTexture } from './cozy';
 
 export interface Pose { speed: number; grounded: boolean; vy: number; wave: number; glide: boolean; merry: number; dash: boolean; talking: boolean; t: number; dt: number }
 export interface Rig { group: THREE.Group; update(p: Pose): void; setHat?(h: THREE.Object3D | null): void; setColor?(part: 'scarf' | 'collar', v: string): void }
 export const SCARF_COLORS: Record<string, number> = { red: 0xc8102e, blue: 0x2f6fe0, gold: 0xe8b923, green: 0x2b9a4a, pink: 0xff5fa2, purple: 0x8e4bd6, black: 0x1b1b24 };
 
-const std = (c: number, rough = 0.95, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, ...extra });
+const std = (c: number, rough = 0.95, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: Math.min(rough, 0.62), ...extra }); const t = rough >= 0.5 ? paperTexture() : null; if (t) { m.bumpMap = t; m.bumpScale = 1.1; } return m; };
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x0b2a12, side: THREE.BackSide });
 /** storybook ink outline: inverted hull */
 function outline(m: THREE.Mesh, k = 1.045) { const o = new THREE.Mesh(m.geometry, outlineMat); o.scale.setScalar(k); o.name = 'outline'; m.add(o); return m; }
@@ -18,7 +19,7 @@ export function createGrumble(D = 1): Rig {
   const root = new THREE.Group(); const fur = std(0x5ec24a), furD = std(0x3f9a37), belly = std(0xb6e58a), skin = std(0xe9b97a, 0.7), dark = std(0x143a1a, 0.6), gold = std(0xffe14d, 0.3, { emissive: 0xffe14d, emissiveIntensity: 0.5 }), white = std(0xffffff, 0.4), red = std(0xc8102e, 0.8);
   const body = new THREE.Group(); root.add(body); // pivots for squash and lean
   // pear-shaped torso, belly patch, shoulder fur ring
-  const torso = mesh(lathe([[0.01, 0.0], [0.62, 0.05], [0.95, 0.5], [0.9, 1.0], [0.62, 1.55], [0.4, 1.8], [0.01, 1.85]], sg(24)), fur, body, [0, 0.55, 0], true);
+  const torso = mesh(lathe([[0.01, 0.0], [0.62, 0.05], [0.95, 0.5], [0.9, 1.0], [0.62, 1.55], [0.4, 1.8], [0.01, 1.85]], sg(24)), fur, body, [0, 0.55, 0], true); torso.scale.set(0.68, 1.06, 0.74); // lean, wiry build
   const bel = mesh(new THREE.SphereGeometry(0.62, 16, 12), belly, torso, [0, 0.65, 0.5]); bel.scale.set(1, 1.15, 0.5);
   tufts(torso, new THREE.ConeGeometry(0.09, 0.3, 4), furD, T(90), (i, o) => { const a = rnd() * 6.283, y = 0.15 + rnd() * 1.5, r = (y < 0.5 ? 0.62 + (y / 0.5) * 0.33 : y < 1 ? 0.95 - (y - 0.5) * 0.1 : 0.9 - (y - 1) * 0.5) + 0.02; o.position.set(Math.cos(a) * r, y, Math.sin(a) * r); o.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); o.scale.setScalar(0.7 + rnd() * 0.8); void i; });
   // head with brow ridge, snout, nose, mouth
@@ -35,11 +36,11 @@ export function createGrumble(D = 1): Rig {
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 14, Math.PI), dark); mouth.position.set(0, -0.38, 0.72); head.add(mouth);
   const fang = mesh(new THREE.ConeGeometry(0.04, 0.12, 5), white, head, [0.1, -0.42, 0.74]); fang.rotation.x = Math.PI;
   // hands (3 fingers), arms with two segments
-  const arms = [-1, 1].map(s => { const sh = new THREE.Group(); sh.position.set(0.88 * s, 1.95, 0); body.add(sh); mesh(new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), fur, sh, [0.1 * s, -0.35, 0], true); const el = new THREE.Group(); el.position.set(0.1 * s, -0.75, 0); sh.add(el); mesh(new THREE.CapsuleGeometry(0.15, 0.45, 4, 8), fur, el, [0, -0.3, 0], true); const hand = mesh(new THREE.SphereGeometry(0.18, 10, 8), furD, el, [0, -0.68, 0]); for (let f = -1; f <= 1; f++) { const fi = mesh(new THREE.CapsuleGeometry(0.045, 0.15, 3, 6), furD, hand, [f * 0.09, -0.15, 0.03]); fi.rotation.z = f * 0.25; if (D >= 3) { const cl = mesh(new THREE.ConeGeometry(0.03, 0.12, 4), white, hand, [f * 0.11, -0.3, 0.04]); cl.rotation.z = Math.PI + f * 0.25; } } return { sh, el, s }; });
+  const arms = [-1, 1].map(s => { const sh = new THREE.Group(); sh.position.set(0.66 * s, 2.0, 0); body.add(sh); mesh(new THREE.CapsuleGeometry(0.17, 0.5, 4, 8), fur, sh, [0.1 * s, -0.35, 0], true); const el = new THREE.Group(); el.position.set(0.1 * s, -0.75, 0); sh.add(el); mesh(new THREE.CapsuleGeometry(0.15, 0.45, 4, 8), fur, el, [0, -0.3, 0], true); const hand = mesh(new THREE.SphereGeometry(0.18, 10, 8), furD, el, [0, -0.68, 0]); for (let f = -1; f <= 1; f++) { const fi = mesh(new THREE.CapsuleGeometry(0.045, 0.15, 3, 6), furD, hand, [f * 0.09, -0.15, 0.03]); fi.rotation.z = f * 0.25; if (D >= 3) { const cl = mesh(new THREE.ConeGeometry(0.03, 0.12, 4), white, hand, [f * 0.11, -0.3, 0.04]); cl.rotation.z = Math.PI + f * 0.25; } } return { sh, el, s }; });
   // legs and feet
-  const legs = [-1, 1].map(s => { const hip = new THREE.Group(); hip.position.set(0.36 * s, 0.7, 0); body.add(hip); mesh(new THREE.CapsuleGeometry(0.2, 0.4, 4, 8), fur, hip, [0, -0.3, 0], true); const foot = mesh(new THREE.SphereGeometry(0.28, 12, 8), furD, hip, [0, -0.68, 0.1]); foot.scale.set(0.95, 0.5, 1.45); for (let t = -1; t <= 1; t++) mesh(new THREE.SphereGeometry(0.07, 6, 5), std(0xf4ecd0), foot, [t * 0.14, 0.0, 0.62]); return { hip, s }; });
+  const legs = [-1, 1].map(s => { const hip = new THREE.Group(); hip.position.set(0.26 * s, 0.7, 0); body.add(hip); mesh(new THREE.CapsuleGeometry(0.2, 0.4, 4, 8), fur, hip, [0, -0.3, 0], true); const foot = mesh(new THREE.SphereGeometry(0.28, 12, 8), furD, hip, [0, -0.68, 0.1]); foot.scale.set(0.95, 0.5, 1.45); for (let t = -1; t <= 1; t++) mesh(new THREE.SphereGeometry(0.07, 6, 5), std(0xf4ecd0), foot, [t * 0.14, 0.0, 0.62]); return { hip, s }; });
   // scarf: ring + two tails that flap with speed
-  const ring = mesh(new THREE.TorusGeometry(0.66, 0.2, 10, 20), red, body, [0, 2.0, 0]); ring.rotation.x = Math.PI / 2; for (let i = 0; i < 8; i++) { const st = mesh(new THREE.BoxGeometry(0.1, 0.36, 0.3), white, ring, [0, 0, 0]); const a = i / 8 * 6.283; st.position.set(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0); st.rotation.z = a; }
+  const ring = mesh(new THREE.TorusGeometry(0.5, 0.17, 10, 20), red, body, [0, 2.08, 0]); ring.rotation.x = Math.PI / 2; for (let i = 0; i < 8; i++) { const st = mesh(new THREE.BoxGeometry(0.1, 0.36, 0.3), white, ring, [0, 0, 0]); const a = i / 8 * 6.283; st.position.set(Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0); st.rotation.z = a; }
   const tails = [0, 1].map(i => { const p = new THREE.Group(); p.position.set(0.5 - i * 0.3, 1.85, -0.5); const seg1 = mesh(new THREE.BoxGeometry(0.28, 0.6, 0.08), red, p, [0, -0.3, 0]); const seg2 = new THREE.Group(); seg2.position.y = -0.6; p.add(seg2); mesh(new THREE.BoxGeometry(0.28, 0.55, 0.08), i ? white : red, seg2, [0, -0.28, 0]); body.add(p); void seg1; return { p, seg2 }; });
   if (D >= 3) { // high-detail extras: neck ruff, teeth, ear fuzz, scarf fringe, belly fluff
     tufts(body, new THREE.ConeGeometry(0.1, 0.38, 4), fur, T(18), (_i, o) => { const a = rnd() * 6.283; o.position.set(Math.cos(a) * 0.74, 2.1 + rnd() * 0.25, Math.sin(a) * 0.74); o.rotation.set(Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3); o.scale.setScalar(0.9 + rnd() * 0.7); });

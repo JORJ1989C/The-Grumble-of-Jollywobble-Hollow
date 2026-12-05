@@ -10,7 +10,7 @@ export const PRESETS: Record<GfxId, Gfx> = {
   super: { id: 'super', label: 'Super Computer', pr: 2.5, aa: true, shadows: true, shadowSize: 4096, bloom: 0.6, seg: 160, props: 2, clutter: 10, snow: 9000, radius: 3, far: 1600, npcs: 1.5, particles: 2.5, outline: true, sprite: 10 },
 };
 export const GFX_ORDER: GfxId[] = ['mobile', 'potato', 'low', 'medium', 'high', 'ultra', 'super'];
-export const DEFAULT_GFX: GfxId = 'medium';
+export const DEFAULT_GFX: GfxId = 'high';
 /** True on phones and tablets (iOS included, even iPadOS reporting as a Mac). */
 export function isMobile(): boolean { const ua = navigator.userAgent; return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || matchMedia('(pointer:coarse)').matches; }
 /** Saved choice wins; otherwise phones get Mobile and everything else gets Ultra. */

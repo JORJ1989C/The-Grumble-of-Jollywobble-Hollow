@@ -8,9 +8,14 @@ let paper: THREE.CanvasTexture | null = null;
 /** A felt/paper grain used as a bump map so flat colours get a handmade surface. */
 export function paperTexture(): THREE.CanvasTexture | null {
   if (paper || typeof document === 'undefined') return paper;
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!; const im = x.createImageData(256, 256);
-  for (let i = 0; i < im.data.length; i += 4) { const px = (i / 4) % 256, py = Math.floor(i / 4 / 256); const fibre = Math.sin(px * 0.9 + Math.sin(py * 0.21) * 3) * 12 + Math.sin(py * 1.3 + px * 0.05) * 8; const v = Math.max(0, Math.min(255, 128 + (Math.random() - 0.5) * 70 + fibre)); im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
-  x.putImageData(im, 0, 0); paper = new THREE.CanvasTexture(c); paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(4, 4); return paper;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
+  x.fillStyle = '#808080'; x.fillRect(0, 0, 256, 256);
+  // lumpy dents and bumps, like pressed plasticine
+  for (let i = 0; i < 260; i++) { const px = Math.random() * 256, py = Math.random() * 256, r = 3 + Math.random() * 16; const g = x.createRadialGradient(px, py, 0, px, py, r); const lt = Math.random() > 0.5; g.addColorStop(0, lt ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(128,128,128,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 6.283); x.fill(); }
+  // thumbprint swirls
+  x.strokeStyle = 'rgba(0,0,0,0.16)'; x.lineWidth = 1.4; for (let k = 0; k < 7; k++) { const px = Math.random() * 256, py = Math.random() * 256, rot = Math.random() * 3; for (let r = 3; r < 20; r += 2.6) { x.beginPath(); x.ellipse(px, py, r, r * 0.8, rot, 0.4, 5.6); x.stroke(); } }
+  const im = x.getImageData(0, 0, 256, 256); for (let i = 0; i < im.data.length; i += 4) { const n = (Math.random() - 0.5) * 18; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } x.putImageData(im, 0, 0);
+  paper = new THREE.CanvasTexture(c); paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(4, 4); return paper;
 }
 
 /** Nudges vertices with a deterministic low-frequency wobble so silhouettes are slightly uneven. Duplicated vertices move together, so no cracks. */
@@ -47,13 +52,13 @@ export function createStylePass(edge: number) {
       float lum(vec3 c){ return log2(1.0 + dot(c, vec3(0.299, 0.587, 0.114))); }
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
-        vec2 px = 1.0 / res; vec4 c = texture2D(tDiffuse, vUv);
-        float a = lum(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb), b = lum(texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb), d = lum(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb), e = lum(texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb);
+        vec2 px = 1.0 / res; float stepT = floor(time * 10.0); vec2 wob = vec2(sin(vUv.y * 38.0 + stepT * 1.7), cos(vUv.x * 33.0 + stepT * 2.3)) * 0.0011; vec2 uvw = vUv + wob; vec4 c = texture2D(tDiffuse, uvw);
+        float a = lum(texture2D(tDiffuse, uvw + vec2(px.x, 0.0)).rgb), b = lum(texture2D(tDiffuse, uvw - vec2(px.x, 0.0)).rgb), d = lum(texture2D(tDiffuse, uvw + vec2(0.0, px.y)).rgb), e = lum(texture2D(tDiffuse, uvw - vec2(0.0, px.y)).rgb);
         float g = length(vec2(a - b, d - e));
         float ink = smoothstep(0.07, 0.26, g) * edge;
         vec3 col = mix(c.rgb, c.rgb * 0.38 + vec3(0.03, 0.015, 0.01), ink);
-        col *= vec3(1.04, 1.0, 0.94);
-        col += (h(vUv * res + time) - 0.5) * grain;
+        col = mix(vec3(dot(col, vec3(0.333))), col, 1.18); col *= vec3(1.04, 1.0, 0.94);
+        col += (h(vUv * res + stepT) - 0.5) * grain;
         vec2 q = vUv - 0.5; col *= 1.0 - dot(q, q) * vig * 2.0;
         gl_FragColor = vec4(col, c.a);
       }`,
