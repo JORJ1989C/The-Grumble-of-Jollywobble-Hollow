@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CELL, mulberry32, type SceneDef } from '../data/scenes';
 import { heightAt } from './world';
+import { plant } from './ground';
+import { CAST, createCast, animateCast, type CastSpec } from './cast';
 
 export const COUPLETS = [
   'The snow is deep, the cocoa hot, I wobble more than I should not.', 'A bell, a bow, a bit of cheer: that is the sort of thing we hold dear.', 'I lost a mitten, found a hat, and nobody here minds a bit of that.',
@@ -13,7 +15,7 @@ export const COUPLETS = [
 ];
 const NAMES = ['Pip', 'Dottle', 'Marzi', 'Bimble', 'Fenwick', 'Tansy', 'Oggle', 'Pomp', 'Nib', 'Wren', 'Mabbit', 'Toddle'];
 const HATS = [0xc8102e, 0x2b7a3b, 0xffd35a, 0x3a6fe0, 0xff4f78, 0xb06bff];
-export interface Npc { mesh: THREE.Group; name: string; line: string; home: THREE.Vector3; t: number; speed: number; }
+export interface Npc { mesh: THREE.Group; name: string; line: string; home: THREE.Vector3; t: number; speed: number; cast?: CastSpec; moving?: boolean; }
 export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1): Npc[] {
   const r = mulberry32(s.seed ^ 0x51ed); const out: Npc[] = [];
   for (let i = 0; i < count; i++) {
@@ -27,12 +29,19 @@ export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1
     const name = NAMES[Math.floor(r() * NAMES.length)]; const line = COUPLETS[Math.floor(r() * COUPLETS.length)];
     out.push({ mesh: g, name: `Wobbler ${name}`, line: `${line}\n\n(${s.name}: ${s.hook})`, home: g.position.clone(), t: r() * 10, speed: 0.4 + r() * 0.6 });
   }
+  const n = Math.min(2, Math.max(1, Math.round(count / 3)));
+  for (let k = 0; k < n; k++) {
+    const sp = CAST[(s.id * 2 + k * 37) % CAST.length]; const g = createCast(sp); const x = s.gx * CELL + 14 + r() * (CELL - 28), z = s.gz * CELL + 14 + r() * (CELL - 28);
+    g.position.set(x, heightAt(x, z), z); parent.add(g);
+    out.push({ mesh: g, name: sp.name, cast: sp, line: `${sp.line}\n\n(${sp.show}, visiting ${s.name})`, home: g.position.clone(), t: r() * 10, speed: 0.35 + r() * 0.3 });
+  }
   return out;
 }
 export function updateNpcs(npcs: Npc[], dt: number, player: THREE.Vector3, reduced: boolean) {
   for (const n of npcs) {
+    if (n.cast) { n.t += dt * n.speed; const nearC = n.mesh.position.distanceTo(player) < 6; let mv = false; if (!reduced && !nearC) { const x = n.home.x + Math.sin(n.t) * 9, z = n.home.z + Math.cos(n.t * 0.8) * 9; n.mesh.rotation.y = Math.atan2(x - n.mesh.position.x, z - n.mesh.position.z); n.mesh.position.set(x, plant(n.mesh, x, z, n.mesh.rotation.y, dt, 1, 0.9, 0.3), z); mv = true; } else if (nearC) n.mesh.rotation.y = Math.atan2(player.x - n.mesh.position.x, player.z - n.mesh.position.z); animateCast(n.mesh, n.t * 2.5, mv, nearC); continue; }
     n.t += dt * n.speed; const near = n.mesh.position.distanceTo(player) < 6;
-    if (!reduced && !near) { const x = n.home.x + Math.sin(n.t) * 7, z = n.home.z + Math.cos(n.t * 0.8) * 7; n.mesh.rotation.y = Math.atan2(x - n.mesh.position.x, z - n.mesh.position.z); n.mesh.position.set(x, heightAt(x, z), z); }
+    if (!reduced && !near) { const x = n.home.x + Math.sin(n.t) * 7, z = n.home.z + Math.cos(n.t * 0.8) * 7; n.mesh.rotation.y = Math.atan2(x - n.mesh.position.x, z - n.mesh.position.z); n.mesh.position.set(x, plant(n.mesh, x, z, n.mesh.rotation.y, dt, 1, 0.6, 0.3), z); }
     else if (near) n.mesh.rotation.y = Math.atan2(player.x - n.mesh.position.x, player.z - n.mesh.position.z);
     n.mesh.children[0].position.y = 1 + (reduced ? 0 : Math.abs(Math.sin(n.t * 6)) * 0.12);
   }

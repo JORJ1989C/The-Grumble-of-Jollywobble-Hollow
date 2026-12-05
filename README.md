@@ -26,3 +26,6 @@ The M map is a shaded terrain map with contour lines, fog of war, per-scene star
 Turns on automatically on touch devices, or with Pause -> Touch controls, or `?mobile` in the URL. It uses a landscape-first layout with a virtual joystick (analog speed), swipe-to-look on the right, JUMP / E / DASH / SNOW / BARK buttons, MENU / MAP / QUESTS / PHOTO chips, tap-to-advance dialogue and an on-screen pad for every minigame. It also adds a "Mobile (iPhone)" graphics preset (selected automatically on phones), safe-area insets for the notch, blocked pinch/double-tap zoom and rubber-banding, audio unlock for iOS, and an "Add to Home Screen" full-screen mode.
 
 Graphics presets also scale character sprite detail (fur tufts, claws, whiskers, teeth, scarf fringe and more): 0.1x on Potato up to 10x on Super Computer.
+
+## Guest cast (fan tribute)
+Scenes feature visiting characters inspired by classic Christmas specials (Rudolph, The Christmas Toy, Emmet Otter's Jug-Band Christmas, The Muppet Christmas Carol, A Christmas Story). They are original procedural 3D models with original dialogue, built from public descriptions of the characters. This is an unofficial, non-commercial fan project, not affiliated with or endorsed by the rights holders.
