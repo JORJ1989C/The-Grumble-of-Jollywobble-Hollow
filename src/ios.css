@@ -39,3 +39,57 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px;
 input[type=range]::-moz-range-thumb { width: 26px; height: 26px; background: #fff; border: none; box-shadow: 0 2px 6px rgba(0,0,0,.45); cursor: pointer; }
 select { -webkit-appearance: none; appearance: none; background: rgba(120,120,128,.32); color: var(--blue); border: none; padding: 8px 14px; font-size: 17px; }
 select option { background: #1c1c1e; color: #fff; }
+
+/* ---------- mobile mode (body.mobile): iPhone landscape first ---------- */
+html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body { position: fixed; inset: 0; width: 100%; height: 100%; }
+canvas#game { touch-action: none; }
+#mobile-ui { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#mobile-ui > * { pointer-events: auto; }
+.joy { position: absolute; left: calc(28px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 128px; height: 128px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); touch-action: none; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
+.joy-knob { width: 56px; height: 56px; background: rgba(255,255,255,.7); box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
+.actions { position: absolute; right: calc(20px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 220px; height: 150px; touch-action: none; }
+.tbtn { touch-action: none; -webkit-user-select: none; user-select: none; font-weight: 700; letter-spacing: 0.02em; }
+.tbtn.on { opacity: .55 !important; transform: scale(.95); }
+.actions .tbtn { position: absolute; padding: 0 !important; font-size: 13px !important; background: rgba(28,28,30,.72) !important; border: 1px solid rgba(255,255,255,.35) !important; backdrop-filter: blur(10px); }
+.actions .big { right: 0; bottom: 0; width: 96px; height: 96px; background: rgba(10,132,255,.85) !important; font-size: 16px !important; }
+.actions .act { right: 108px; bottom: 6px; width: 64px; height: 64px; background: rgba(48,209,88,.85) !important; font-size: 20px !important; }
+.actions .sm { width: 56px; height: 44px; }
+.actions .sm:nth-of-type(3) { right: 108px; bottom: 76px; } .actions .sm:nth-of-type(4) { right: 168px; bottom: 76px; } .actions .sm:nth-of-type(5) { right: 0; bottom: 104px; }
+.topbar { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); display: flex; gap: 6px; }
+.chip { font-size: 12px !important; padding: 8px 10px !important; background: rgba(28,28,30,.72) !important; border: 0.5px solid var(--hair) !important; backdrop-filter: blur(10px); }
+.chip.red { background: rgba(255,69,58,.85) !important; }
+#mgpad { display: none; position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 7; justify-content: space-between; align-items: flex-end; padding: 0 calc(16px + env(safe-area-inset-left)); pointer-events: none; }
+#mgpad > * { pointer-events: auto; display: flex; gap: 10px; }
+#mgpad .pad { width: 84px; height: 84px; font-size: 28px !important; background: rgba(28,28,30,.8) !important; border: 1px solid rgba(255,255,255,.35) !important; }
+#mgpad .pad.wide { width: 190px; font-size: 22px !important; background: rgba(10,132,255,.9) !important; }
+#mgpad .pad.red { background: rgba(200,16,46,.9) !important; } #mgpad .pad.grn { background: rgba(43,122,59,.9) !important; } #mgpad .pad.yel { background: rgba(214,170,40,.95) !important; } #mgpad .pad.blu { background: rgba(58,111,224,.95) !important; }
+#mgpad .padM { flex-direction: column; gap: 6px; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.92); color: #fff; align-items: center; justify-content: center; text-align: center; font-size: 22px; line-height: 1.5; }
+@media (orientation: portrait) { body.mobile #rotate:not(.dismissed) { display: flex; } }
+body.mobile #help, body.mobile #fps, body.mobile #meter { display: none !important; }
+body.mobile .pill { font-size: 12px !important; padding: 5px 9px !important; left: auto; }
+body.mobile #stats { top: calc(8px + env(safe-area-inset-top)) !important; left: calc(8px + env(safe-area-inset-left)) !important; }
+body.mobile #region { top: calc(8px + env(safe-area-inset-top)) !important; right: calc(8px + env(safe-area-inset-right)) !important; max-width: 42vw; }
+body.mobile #quest { top: calc(8px + env(safe-area-inset-top)) !important; bottom: auto !important; left: 50% !important; transform: translateX(-50%); max-width: 36vw; font-size: 11px !important; }
+body.mobile #compass { top: calc(44px + env(safe-area-inset-top)); font-size: 12px !important; left: 50%; }
+body.mobile #minimap { width: 88px; height: 88px; top: calc(44px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
+body.mobile #toast { top: calc(84px + env(safe-area-inset-top)) !important; font-size: 13px !important; width: min(340px, 60vw); }
+body.mobile #dialog { bottom: calc(10px + env(safe-area-inset-bottom)) !important; width: min(520px, 52vw) !important; font-size: 15px !important; padding: 10px 14px !important; max-height: 46vh; overflow: auto; }
+body.mobile .panel { max-height: 88vh; width: min(94vw, 560px) !important; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-top: 14px !important; }
+body.mobile .panel h2 { font-size: 26px; }
+body.mobile #title { overflow: auto; justify-content: flex-start; padding: calc(20px + env(safe-area-inset-top)) 16px 20px; }
+body.mobile #title h1 { font-size: 34px !important; margin-top: 8px; } body.mobile #title p { font-size: 14px; }
+body.mobile #mg canvas { max-height: 56vh; }
+body.mobile #mgtext { font-size: 14px; }
+.x-close { margin-top: 6px; width: calc(100% - 40px); }
+
+body.mobile #mg { justify-content: flex-start !important; padding-top: calc(4px + env(safe-area-inset-top)); }
+body.mobile #mg canvas { max-height: 64vh; }
+body.mobile #mgpad .padM { position: fixed; top: calc(6px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); flex-direction: row; }
+body.mobile #mgpad .pad { width: 76px; height: 76px; }
+body.mobile button[title=Fullscreen] { display: none !important; }
+body.mobile #quest { top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; left: 50% !important; max-width: 28vw !important; font-size: 10px !important; line-height: 1.25; }
+body.mobile #region { max-width: 34vw; }
+body.mobile .panel .row { padding: 6px 0; min-height: 22px; } body.mobile .panel { font-size: 15px !important; } body.mobile .panel h3 { margin-top: 8px; }
+body.mobile .panel select, body.mobile .panel button { padding: 8px 12px !important; font-size: 15px !important; }

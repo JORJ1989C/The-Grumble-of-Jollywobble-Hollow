@@ -4,7 +4,7 @@ const BASE: Record<string, number> = { peak: 220, woods: 196, marsh: 261.6, squa
 export class Audio {
   ctx: AudioContext | null = null; master!: GainNode; biome = 'peak'; timer = 0; step = 0; muted = false; intensity = 0;
   start() {
-    if (this.ctx) return; this.ctx = new AudioContext(); this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
+    if (this.ctx) return; const AC = window.AudioContext || (window as any).webkitAudioContext; this.ctx = new AC(); void this.ctx.resume(); const unlock = () => { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume(); }; ['touchend', 'pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { passive: true })); this.master = this.ctx.createGain(); this.master.gain.value = this.vol; this.master.connect(this.ctx.destination);
     this.timer = window.setInterval(() => this.tick(), 420);
   }
   setBiome(b: string) { this.biome = b; }

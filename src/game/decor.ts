@@ -4,10 +4,11 @@ import { heightAt } from './world';
 
 type Rnd = () => number;
 const cache = new Map<string, THREE.Material>();
-function mat(c: number, rough = 0.7, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = cache.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0, emissiveIntensity: emissive }); cache.set(k, m); } return m; }
+function mat(c: number, rough = 0.7, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = cache.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0, emissiveIntensity: emissive }); m.userData.shared = true; cache.set(k, m); } return m; }
 let stripeTex: THREE.CanvasTexture | null = null;
 function stripes() { if (stripeTex) return stripeTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#c8102e'; x.fillRect(0, i * 8, 64, 8); } stripeTex = new THREE.CanvasTexture(c); stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping; stripeTex.colorSpace = THREE.SRGBColorSpace; return stripeTex; }
 const G = { cyl: new THREE.CylinderGeometry(1, 1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 7), tor: new THREE.TorusKnotGeometry(1, 0.28, 48, 6), oct: new THREE.OctahedronGeometry(1), tor2: new THREE.TorusGeometry(1, 0.3, 6, 12) };
+Object.values(G).forEach(g => { g.userData.shared = true; });
 const spot = (s: SceneDef, r: Rnd, pad = 8) => { const x = s.gx * CELL + pad + r() * (CELL - pad * 2), z = s.gz * CELL + pad + r() * (CELL - pad * 2); return new THREE.Vector3(x, heightAt(x, z), z); };
 const put = (g: THREE.Group, m: THREE.Mesh, p: THREE.Vector3, sc: [number, number, number], rot = 0, lean = 0) => { m.position.copy(p); m.scale.set(...sc); m.rotation.set(lean, rot, lean * 0.7); m.castShadow = true; g.add(m); return m; };
 

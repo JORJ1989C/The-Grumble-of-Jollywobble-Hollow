@@ -21,3 +21,8 @@ This is a first vertical build, not AAA. See `KNOWN_ISSUES.md`. The original one
 Potato, Low, Medium, High, Ultra (default) and Super Computer. Pick one on the title screen or in the pause menu (the game reloads and continues from your save). They change render resolution, shadow quality, bloom, terrain mesh density (14 to 160 segments per scene), prop density, ground clutter (rocks, grass blades, snow drifts, berries, pebbles, flowers: none up to 10x), snow particles, view distance and load radius.
 
 The M map is a shaded terrain map with contour lines, fog of war, per-scene star, minigame and story markers, an objective ping, a compass and a scale bar.
+
+## Mobile mode (iPhone, iPad, Android)
+Turns on automatically on touch devices, or with Pause -> Touch controls, or `?mobile` in the URL. It uses a landscape-first layout with a virtual joystick (analog speed), swipe-to-look on the right, JUMP / E / DASH / SNOW / BARK buttons, MENU / MAP / QUESTS / PHOTO chips, tap-to-advance dialogue and an on-screen pad for every minigame. It also adds a "Mobile (iPhone)" graphics preset (selected automatically on phones), safe-area insets for the notch, blocked pinch/double-tap zoom and rubber-banding, audio unlock for iOS, and an "Add to Home Screen" full-screen mode.
+
+Graphics presets also scale character sprite detail (fur tufts, claws, whiskers, teeth, scarf fringe and more): 0.1x on Potato up to 10x on Super Computer.

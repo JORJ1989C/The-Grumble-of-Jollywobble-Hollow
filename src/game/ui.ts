@@ -2,7 +2,7 @@ import { SCENES, REGIONS, CELL } from '../data/scenes';
 import { ACTS, BEATS } from '../data/story';
 import { ACHIEVEMENTS, HATS, SIDE_QUESTS, questProgress, completion, unlockedHats } from './progress';
 import type { SaveData } from './save';
-import { GFX_ORDER, PRESETS } from './graphics';
+import { GFX_ORDER, PRESETS, getGfx } from './graphics';
 import { WORLD_SIZE, heightAt } from './world';
 
 const css = `
@@ -16,6 +16,7 @@ const css = `
 `;
 export function injectCss() { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }
 function panel(id: string) { let el = document.getElementById(id); if (!el) { el = document.createElement('div'); el.id = id; el.className = 'panel'; document.body.appendChild(el); } return el; }
+const addClose = (el: HTMLElement) => { const b = document.createElement('button'); b.className = 'x-close'; b.textContent = 'Close'; b.onclick = () => { el.style.display = 'none'; }; el.appendChild(b); };
 export function hidePanels() { document.querySelectorAll('.panel').forEach(p => (p as HTMLElement).style.display = 'none'); }
 export function isPanelOpen() { return [...document.querySelectorAll('.panel')].some(p => (p as HTMLElement).style.display === 'block'); }
 const bar = (v: number, t: number) => `<div class="bar"><i style="width:${Math.min(100, v / t * 100)}%"></i></div>`;
@@ -23,35 +24,36 @@ const bar = (v: number, t: number) => `<div class="bar"><i style="width:${Math.m
 export function showQuestLog(s: SaveData) {
   const el = panel('questlog'); const next = BEATS.find(b => !s.beats.includes(b.id));
   el.innerHTML = `<h2>Quest Log</h2><div><b>Main story:</b> ${next ? `${ACTS[next.act - 1]}. Next: ${SCENES[next.scene].name} (${SCENES[next.scene].regionName}).` : 'Complete! Roam free.'}</div>${bar(s.beats.length, BEATS.length)}<small>${s.beats.length}/${BEATS.length} beats</small><h3>Region star hunts</h3>` +
-    SIDE_QUESTS.map(q => { const p = questProgress(q, s); const d = s.quests.includes(q.id); return `<div class="row ${d ? 'done' : ''}"><span>${d ? '✓ ' : ''}${q.title}</span>${bar(p, q.need)}<small>${p}/${q.need}</small></div>`; }).join('') + `<p><small>Tab or Esc to close</small></p>`; el.style.display = 'block';
+    SIDE_QUESTS.map(q => { const p = questProgress(q, s); const d = s.quests.includes(q.id); return `<div class="row ${d ? 'done' : ''}"><span>${d ? '✓ ' : ''}${q.title}</span>${bar(p, q.need)}<small>${p}/${q.need}</small></div>`; }).join('') + `<p><small>Tab or Esc to close</small></p>`; addClose(el); el.style.display = 'block';
 }
 export function showStats(s: SaveData) {
   const el = panel('stats-panel'); const gold = Object.values(s.medals).filter(m => m === 3).length, silver = Object.values(s.medals).filter(m => m === 2).length, bronze = Object.values(s.medals).filter(m => m === 1).length;
   el.innerHTML = `<h2>Stats and Achievements</h2><div class="row"><span>Completion</span>${bar(completion(s), 100)}<b>${completion(s)}%</b></div>
   <div class="row"><span>Play time</span><b>${Math.floor(s.playSeconds / 3600)}h ${Math.floor(s.playSeconds / 60) % 60}m</b></div><div class="row"><span>Stars</span><b>${s.stars.length}/300</b></div><div class="row"><span>Scenes visited</span><b>${s.visited.length}/100</b></div>
   <div class="row"><span>Medals</span><b>🥇${gold} 🥈${silver} 🥉${bronze}</b></div><div class="row"><span>Wobblers chatted with</span><b>${s.talked}</b></div><div class="row"><span>Merry / Mischief</span><b>${s.merry} / ${s.mischief}</b></div>
-  <h3>Achievements (${s.achievements.length}/${ACHIEVEMENTS.length})</h3>` + ACHIEVEMENTS.map(a => `<div class="row ${s.achievements.includes(a.id) ? 'done' : 'todo'}"><span>${s.achievements.includes(a.id) ? '🏆' : '🔒'} <b>${a.title}</b> — ${a.desc}</span></div>`).join('') + `<p><small>Press I to close</small></p>`; el.style.display = 'block';
+  <h3>Achievements (${s.achievements.length}/${ACHIEVEMENTS.length})</h3>` + ACHIEVEMENTS.map(a => `<div class="row ${s.achievements.includes(a.id) ? 'done' : 'todo'}"><span>${s.achievements.includes(a.id) ? '🏆' : '🔒'} <b>${a.title}</b> — ${a.desc}</span></div>`).join('') + `<p><small>Press I to close</small></p>`; addClose(el); el.style.display = 'block';
 }
 export function showPause(s: SaveData, onChange: () => void, onGfx: (id: string) => void, onReset: () => void, onHat: (id: string) => void, onResume: () => void) {
   const el = panel('pause'); const st = s.settings; const hats = unlockedHats(s.stars.length);
-  el.innerHTML = `<h2>Paused</h2><div class="row"><label>Graphics</label><select id="s-gfx">${GFX_ORDER.map(id => `<option value="${id}" ${st.graphics === id ? 'selected' : ''}>${PRESETS[id].label}</option>`).join('')}</select></div>
+  el.innerHTML = `<h2>Paused</h2><div class="row"><label>Graphics</label><select id="s-gfx">${GFX_ORDER.map(id => `<option value="${id}" ${getGfx(st.graphics).id === id ? 'selected' : ''}>${PRESETS[id].label}</option>`).join('')}</select></div>
   <div class="row"><label>Volume</label><input id="s-vol" type="range" min="0" max="1" step="0.05" value="${st.volume}"></div>
   <div class="row"><label>Subtitle size</label><input id="s-sub" type="range" min="14" max="34" step="1" value="${st.subtitle}"></div>
   <div class="row"><label>Field of view</label><input id="s-fov" type="range" min="45" max="95" step="1" value="${st.fov}"></div>
   <div class="row"><label>Camera sensitivity</label><input id="s-sens" type="range" min="0.3" max="2.5" step="0.1" value="${st.sensitivity}"></div>
   <div class="row"><label>Invert camera Y</label><input id="s-inv" type="checkbox" ${st.invertY ? 'checked' : ''}></div>
   <div class="row"><label>Reduced motion</label><input id="s-red" type="checkbox" ${st.reducedMotion ? 'checked' : ''}></div>
+  <div class="row"><label>Touch controls (mobile mode)</label><input id="s-touch" type="checkbox" ${st.touchControls ? 'checked' : ''}></div>
   <div class="row"><label>Hat (unlocked with stars)</label><select id="s-hat">${HATS.map(h => `<option value="${h.id}" ${s.hat === h.id ? 'selected' : ''} ${hats.includes(h) ? '' : 'disabled'}>${h.name}${hats.includes(h) ? '' : ` (${h.need} stars)`}</option>`).join('')}</select></div>
   <div class="row"><button id="s-resume">Resume</button><button id="s-reset" style="background:#444">Reset save</button></div><p><small>Esc to resume · H controls · I stats · Tab quests · M map · V photo filters</small></p>`; el.style.display = 'block';
   const q = (id: string) => document.getElementById(id) as HTMLInputElement;
-  const apply = () => { st.volume = +q('s-vol').value; st.subtitle = +q('s-sub').value; st.fov = +q('s-fov').value; st.sensitivity = +q('s-sens').value; st.invertY = q('s-inv').checked; st.reducedMotion = q('s-red').checked; onChange(); };
-  ['s-vol', 's-sub', 's-fov', 's-sens', 's-inv', 's-red'].forEach(id => q(id).addEventListener('input', apply)); (document.getElementById('s-gfx') as HTMLSelectElement).onchange = e => onGfx((e.target as HTMLSelectElement).value); (document.getElementById('s-hat') as HTMLSelectElement).onchange = e => onHat((e.target as HTMLSelectElement).value);
+  const apply = () => { st.volume = +q('s-vol').value; st.subtitle = +q('s-sub').value; st.fov = +q('s-fov').value; st.sensitivity = +q('s-sens').value; st.invertY = q('s-inv').checked; st.reducedMotion = q('s-red').checked; st.touchControls = q('s-touch').checked; onChange(); };
+  ['s-vol', 's-sub', 's-fov', 's-sens', 's-inv', 's-red', 's-touch'].forEach(id => q(id).addEventListener('input', apply)); (document.getElementById('s-gfx') as HTMLSelectElement).onchange = e => onGfx((e.target as HTMLSelectElement).value); (document.getElementById('s-hat') as HTMLSelectElement).onchange = e => onHat((e.target as HTMLSelectElement).value);
   q('s-resume').onclick = onResume; q('s-reset').onclick = () => { if (confirm('Erase all progress?')) onReset(); };
 }
 export function showControls() {
   const el = panel('controls'); el.innerHTML = `<h2>Controls</h2><div class="row"><span>Move</span><b>WASD / arrows</b></div><div class="row"><span>Run</span><b>Shift</b></div><div class="row"><span>Jump / double jump / glide</span><b>Space (hold to glide)</b></div><div class="row"><span>Dash</span><b>F</b></div>
   <div class="row"><span>Throw snowball</span><b>R</b></div><div class="row"><span>Interact / talk / grab</span><b>E</b></div><div class="row"><span>Bark with Jax (find nearest star)</span><b>B</b></div><div class="row"><span>Emote wave</span><b>G</b></div><div class="row"><span>Camera</span><b>Drag, Q/Z, wheel zoom</b></div>
-  <div class="row"><span>Map (click a visited scene to fast travel)</span><b>M</b></div><div class="row"><span>Quest log / stats</span><b>Tab / I</b></div><div class="row"><span>Photo mode / filters</span><b>P / V</b></div><div class="row"><span>Music mute / night skip</span><b>N / T</b></div><div class="row"><span>Pause</span><b>Esc</b></div><p><small>H to close</small></p>`; el.style.display = 'block';
+  <div class="row"><span>Map (click a visited scene to fast travel)</span><b>M</b></div><div class="row"><span>Quest log / stats</span><b>Tab / I</b></div><div class="row"><span>Photo mode / filters</span><b>P / V</b></div><div class="row"><span>Music mute / night skip</span><b>N / T</b></div><div class="row"><span>Pause</span><b>Esc</b></div><p><small>H to close</small></p>`; addClose(el); el.style.display = 'block';
 }
 export function showCredits(s: SaveData) {
   const el = panel('credits'); el.innerHTML = `<h2>The Grumble of Jollywobble Hollow</h2><p>Grumble Grizzlethorpe grew three sizes and Glimmermas was saved.</p><p>Completion: <b>${completion(s)}%</b> · Stars ${s.stars.length}/300 · Scenes ${s.visited.length}/100 · ${Math.floor(s.playSeconds / 60)} minutes played</p><p>Built with TypeScript, Vite and Three.js. All art, music and sound are generated in code.</p><p>Original characters and story. Thank you for playing!</p><p><button id="cr-close">Keep exploring</button></p>`; el.style.display = 'block'; document.getElementById('cr-close')!.onclick = () => el.style.display = 'none';

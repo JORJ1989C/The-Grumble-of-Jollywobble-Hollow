@@ -14,12 +14,15 @@ export const COUPLETS = [
 const NAMES = ['Pip', 'Dottle', 'Marzi', 'Bimble', 'Fenwick', 'Tansy', 'Oggle', 'Pomp', 'Nib', 'Wren', 'Mabbit', 'Toddle'];
 const HATS = [0xc8102e, 0x2b7a3b, 0xffd35a, 0x3a6fe0, 0xff4f78, 0xb06bff];
 export interface Npc { mesh: THREE.Group; name: string; line: string; home: THREE.Vector3; t: number; speed: number; }
-export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number): Npc[] {
+export function spawnNpcs(parent: THREE.Group, s: SceneDef, count: number, D = 1): Npc[] {
   const r = mulberry32(s.seed ^ 0x51ed); const out: Npc[] = [];
   for (let i = 0; i < count; i++) {
     const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshStandardMaterial({ color: [0xffe0c2, 0xd8f3ff, 0xfff2b8, 0xe9d3ff][Math.floor(r() * 4)], roughness: 0.9 })); body.scale.set(1, 1.25, 1); body.position.y = 1;
     const hat = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 8), new THREE.MeshStandardMaterial({ color: HATS[Math.floor(r() * HATS.length)] })); hat.position.y = 2.2; hat.rotation.z = (r() - 0.5) * 0.5;
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff })); pom.position.set(hat.rotation.z * -0.9, 2.8, 0); g.add(body, hat, pom); g.traverse(o => { o.castShadow = true; });
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff })); pom.position.set(hat.rotation.z * -0.9, 2.8, 0); g.add(body, hat, pom);
+    if (D >= 1) { const eyeM = new THREE.MeshStandardMaterial({ color: 0x111122 }); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), eyeM); e.position.set(0.25 * sx, 1.55, 0.7); g.add(e); const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.4, 4, 6), body.material); arm.position.set(0.85 * sx, 1.0, 0); arm.rotation.z = 0.5 * sx; g.add(arm); const boot = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ color: 0x4a3426 })); boot.position.set(0.35 * sx, 0.12, 0.1); boot.scale.set(1, 0.6, 1.3); g.add(boot); } const nose = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff8a7a })); nose.position.set(0, 1.4, 0.8); g.add(nose); }
+    if (D >= 3) { const sc = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.13, 6, 14), new THREE.MeshStandardMaterial({ color: HATS[(i + 2) % HATS.length] })); sc.position.y = 1.7; sc.rotation.x = Math.PI / 2; g.add(sc); const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 4, 8, Math.PI), new THREE.MeshStandardMaterial({ color: 0x331111 })); mouth.position.set(0, 1.28, 0.78); mouth.rotation.z = Math.PI; g.add(mouth); for (let k = 0; k < Math.min(40, Math.round(D * 5)); k++) { const a = r() * 6.283; const t = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 3), body.material); t.position.set(Math.cos(a) * 0.78, 0.5 + r() * 1.2, Math.sin(a) * 0.78); t.rotation.set(Math.sin(a) * 1.3, 0, -Math.cos(a) * 1.3); g.add(t); } }
+    g.traverse(o => { o.castShadow = true; });
     const x = s.gx * CELL + 12 + r() * (CELL - 24), z = s.gz * CELL + 12 + r() * (CELL - 24); g.position.set(x, heightAt(x, z), z); parent.add(g);
     const name = NAMES[Math.floor(r() * NAMES.length)]; const line = COUPLETS[Math.floor(r() * COUPLETS.length)];
     out.push({ mesh: g, name: `Wobbler ${name}`, line: `${line}\n\n(${s.name}: ${s.hook})`, home: g.position.clone(), t: r() * 10, speed: 0.4 + r() * 0.6 });

@@ -15,6 +15,7 @@ import { Atmosphere } from './game/atmosphere';
 import { spawnNpcs, updateNpcs, type Npc } from './game/npcs';
 import { newAchievements, ACHIEVEMENTS, SIDE_QUESTS, questProgress } from './game/progress';
 import * as UI from './game/ui';
+import { initMobile, isTouchEnabled } from './game/mobile';
 import { createGrumble, createJax, type Pose } from './game/characters';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -33,7 +34,7 @@ const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6a5a88, 1.6); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffe2b0, 2.1); sun.position.set(-80, 120, 60); sun.castShadow = gfx.shadows; sun.shadow.mapSize.set(gfx.shadowSize, gfx.shadowSize); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), gfx.bloom, 0.6, 0.85); if (gfx.bloom > 0) composer.addPass(bloom); composer.addPass(new OutputPass());
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); window.visualViewport?.addEventListener('resize', resize); resize();
 const atmo = new Atmosphere(scene, hemi, sun, gfx.particles);
 // twinkling stars
 { const g = new THREE.BufferGeometry(); const p: number[] = []; for (let i = 0; i < 700; i++) { const a = Math.random() * 6.28, b = Math.random() * 1.2; p.push(Math.cos(a) * Math.cos(b) * 700, Math.sin(b) * 700 + 40, Math.sin(a) * Math.cos(b) * 700); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); (window as any).__stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2, fog: false, transparent: true })); scene.add((window as any).__stars); }
@@ -42,7 +43,7 @@ const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new
 const trail: { m: THREE.Mesh; life: number }[] = []; const trailGeo = new THREE.SphereGeometry(0.25, 6, 5), trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
 const world = new World(scene); world.gfx = gfx;
 
-const grumble = createGrumble(), jaxRig = createJax(); const player = grumble.group; const pickle = jaxRig.group; scene.add(player, pickle);
+const grumble = createGrumble(gfx.sprite), jaxRig = createJax(gfx.sprite); const player = grumble.group; const pickle = jaxRig.group; scene.add(player, pickle);
 function setHat(id: string) { grumble.setHat?.(null); const red = new THREE.MeshStandardMaterial({ color: 0xc8102e }), gold = new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffd35a, emissiveIntensity: 0.5 }); const g = new THREE.Group();
   if (id === 'cap') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 10), red); c.position.set(0, 3.2, 0); c.rotation.z = 0.25; const p = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff })); p.position.set(-0.25, 3.75, 0); g.add(c, p); }
   else if (id === 'topper') { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.8, 12), new THREE.MeshStandardMaterial({ color: 0x111122 })); a.position.y = 3.2; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 14), a.material); b.position.y = 2.8; g.add(a, b); }
@@ -60,7 +61,8 @@ const keys = new Set<string>(); const pos = new THREE.Vector3(...save.pos); cons
 const balls: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = []; let npcs: Npc[] = []; const npcGroup = new THREE.Group(); scene.add(npcGroup); let npcScene = -1; const toastQ: string[] = []; let toastBusy = false; let sniff: THREE.Vector3 | null = null; let sniffT = 0;
 const FILTERS = ['none', 'sepia(.7) contrast(1.1)', 'grayscale(1) contrast(1.2)', 'saturate(1.7) contrast(1.05)', 'blur(0.6px) brightness(1.15) saturate(1.2)']; let filt = 0;
 
-function applySettings() { const s = save.settings; camera.fov = s.fov; camera.updateProjectionMatrix(); audio.setVolume(s.volume); $('dialog').style.fontSize = s.subtitle + 'px'; document.body.classList.toggle('reduced', s.reducedMotion); }
+function disposeTree(o: THREE.Object3D) { o.traverse(c => { const m = c as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mt = m.material as THREE.Material | THREE.Material[] | undefined; if (mt) (Array.isArray(mt) ? mt : [mt]).forEach(x => x.dispose()); }); }
+function applySettings() { const s = save.settings; syncTouch(); camera.fov = s.fov; camera.updateProjectionMatrix(); audio.setVolume(s.volume); $('dialog').style.fontSize = s.subtitle + 'px'; document.body.classList.toggle('reduced', s.reducedMotion); }
 function toast(t: string) { toastQ.push(t); if (!toastBusy) pump(); }
 function pump() { const t = toastQ.shift(); if (!t) { toastBusy = false; $('toast').style.opacity = '0'; return; } toastBusy = true; const el = $('toast'); el.textContent = t; el.style.opacity = '1'; setTimeout(pump, 2000); }
 function persist() { save.pos = [pos.x, pos.y, pos.z]; writeSave(save); }
@@ -79,11 +81,22 @@ addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); jumpBuf = 0.15; }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-let dragging = false; canvas.addEventListener('pointerdown', e => { dragging = true; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointerup', () => dragging = false);
-canvas.addEventListener('pointermove', e => { if (!dragging) return; const s = save.settings; camYaw -= e.movementX * 0.005 * s.sensitivity; camPitch = Math.max(-0.1, Math.min(1.25, camPitch + e.movementY * 0.004 * s.sensitivity * (s.invertY ? -1 : 1))); });
+let dragging = false, camPtr = -1, lastPX = 0, lastPY = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; camPtr = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
+const endDrag = (e: PointerEvent) => { if (e.pointerId === camPtr) { dragging = false; camPtr = -1; } }; canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointermove', e => { if (!dragging || e.pointerId !== camPtr) return; const dx = e.clientX - lastPX, dy = e.clientY - lastPY; lastPX = e.clientX; lastPY = e.clientY; const st = save.settings; const k = e.pointerType === 'touch' ? 1.5 : 1; camYaw -= dx * 0.005 * st.sensitivity * k; camPitch = Math.max(-0.1, Math.min(1.25, camPitch + dy * 0.004 * st.sensitivity * k * (st.invertY ? -1 : 1))); });
 canvas.addEventListener('wheel', e => { camDist = Math.max(5, Math.min(26, camDist + Math.sign(e.deltaY) * 1.5)); }, { passive: true });
-const touch = { x: 0, y: 0 }; if (coarse) { const mk = (t: string, css: string, fn: () => void) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = `position:fixed;${css};z-index:3;opacity:.7;font-size:26px;padding:14px 20px`; b.addEventListener('pointerdown', fn); document.body.appendChild(b); }; mk('▲', 'left:70px;bottom:130px', () => touch.y = -1); mk('▼', 'left:70px;bottom:20px', () => touch.y = 1); mk('◀', 'left:10px;bottom:75px', () => touch.x = -1); mk('▶', 'left:130px;bottom:75px', () => touch.x = 1); mk('Jump', 'right:20px;bottom:110px', () => { jumpBuf = 0.15; keys.add(' '); setTimeout(() => keys.delete(' '), 200); }); mk('E', 'right:20px;bottom:30px', () => { if (inDialog) nextLine(); else interact(); }); mk('Dash', 'right:100px;bottom:30px', () => { if (dashCd <= 0) { dash = 0.22; dashCd = 1.1; } }); addEventListener('pointerup', () => { touch.x = touch.y = 0; }); }
-{ const fs = document.createElement('button'); fs.textContent = '⛶'; fs.title = 'Fullscreen'; fs.style.cssText = 'position:fixed;top:56px;right:152px;z-index:3;font-size:16px;padding:2px 10px;opacity:.7'; fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); document.body.appendChild(fs); }
+const touch = { x: 0, y: 0, mag: 0 };
+const mob = initMobile({ touch,
+  interact: () => { if (inDialog) nextLine(); else if (!inMG) interact(); },
+  jump: () => { jumpBuf = 0.15; keys.add(' '); }, jumpRelease: () => { keys.delete(' '); },
+  dash: () => { if (dashCd <= 0 && !inDialog && !inMG) { dash = 0.22; dashCd = 1.1; audio.sfx('dash'); } },
+  throwBall: () => { if (throwCd <= 0 && !inDialog && !inMG) throwBall(); }, bark: () => { if (!inMG) bark(); },
+  menu: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })), map: () => { if (!inMG) toggleMap(); },
+  quests: () => { if (document.getElementById('questlog')?.style.display === 'block') UI.hidePanels(); else UI.showQuestLog(save); },
+  photo: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' })) });
+const syncTouch = () => { const on = isTouchEnabled(save.settings.touchControls); mob.setEnabled(on); if (on) camDist = Math.max(camDist, 13); }; syncTouch();
+{ const fs = document.createElement('button'); fs.textContent = '⛶'; fs.title = 'Fullscreen'; fs.style.cssText = 'position:fixed;top:56px;right:152px;z-index:3;font-size:16px;padding:2px 10px;opacity:.7'; fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (!document.documentElement.requestFullscreen) fs.style.display = 'none'; document.body.appendChild(fs); }
 
 function hud() {
   const stars = save.stars.length; const sc = sceneAt(pos.x, pos.z); const total = SCENES.length; const m = Math.floor(save.playSeconds / 60), s = Math.floor(save.playSeconds % 60);
@@ -97,6 +110,7 @@ function hud() {
 }
 
 let lines: string[] = [], li = 0, speaker = '', typed = 0, typeFull = ''; let afterDialog: (() => void) | null = null; const EMOJI: Record<string, string> = { Narrator: '📖', Grumble: '😠', Jax: '🐕', Result: '🏅', 'Mayor Wobblesworth': '🎩', Gull: '🐦', 'The Trees': '🌲', 'Fox Fiddler': '🦊', Choir: '🎶' };
+$('dialog').addEventListener('pointerdown', e => { e.preventDefault(); if (inDialog) nextLine(); });
 function say(sp: string, l: string[]) { speaker = sp; lines = l; li = 0; inDialog = true; showLine(); }
 function showLine() { $('dialog').style.display = 'block'; typeFull = lines[li]; typed = 0; audio.sfx('talk'); renderDialog(); }
 function renderDialog() { const t = save.settings.reducedMotion ? typeFull : typeFull.slice(0, Math.floor(typed)); $('dialog').innerHTML = `<b>${EMOJI[speaker] ?? (speaker.startsWith('Wobbler') ? '🧢' : '💬')} ${speaker}</b><br>${t.replace(/\n/g, '<br>')}<small>[E] ${li + 1 < lines.length ? 'continue' : 'close'}</small>`; }
@@ -127,31 +141,31 @@ function nearestNpc(r: number) { let b: Npc | null = null, bd = r; for (const n 
 function bark() { audio.sfx('bark'); wave = 0; let best: THREE.Vector3 | null = null, bd = 1e9; for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken) { const d = i.pos.distanceTo(pos); if (d < bd) { bd = d; best = i.pos; } } if (best) { sniff = best.clone(); sniffT = 8; toast('Jax sniffs out a Glimmer Star!'); } else toast('Jax finds no stars nearby.'); }
 function throwBall() { throwCd = 0.35; audio.sfx('throw'); const m = new THREE.Mesh(trailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff })); m.scale.setScalar(1.6); m.position.copy(pos).add(new THREE.Vector3(0, 2.2, 0)); scene.add(m); const d = new THREE.Vector3(Math.sin(yaw), 0.35, Math.cos(yaw)).normalize(); balls.push({ m, v: d.multiplyScalar(26), life: 2 }); }
 
-function quitMG() { cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
+function quitMG() { mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
 let mgHandle: ReturnType<typeof MINIGAMES['snowball']['run']> | null = null; let mgRaf = 0;
 function startMG(sc: SceneDef, it: { id: string }) {
-  const g = MINIGAMES[sc.minigame]; if (!g) return; inMG = true; $('mg').style.display = 'flex'; $('mgtext').textContent = `${g.title} — ${g.intro} (press Enter, Esc to quit)`;
+  const g = MINIGAMES[sc.minigame]; if (!g) return; inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = `${g.title} — ${g.intro} (press Enter, Esc to quit)`;
   const c = ($('mgc') as HTMLCanvasElement); const ctx = c.getContext('2d')!;
-  const wait = (e: KeyboardEvent) => { if (e.key === 'Escape') { removeEventListener('keydown', wait); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); return; } if (e.key !== 'Enter') return; removeEventListener('keydown', wait); $('mgtext').textContent = g.title; mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now(); const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop); };
+  const wait = (e: KeyboardEvent) => { if (e.key === 'Escape') { removeEventListener('keydown', wait); mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); return; } if (e.key !== 'Enter') return; removeEventListener('keydown', wait); $('mgtext').textContent = g.title; mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now(); const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop); };
   addEventListener('keydown', wait);
   c.onclick = e => { const r = c.getBoundingClientRect(); mgHandle?.click?.((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height); };
 }
 (window as any).__mg = (id: string) => { const sc = SCENES.find(s => s.minigame === id); if (sc) startMG(sc, { id: 'dbg-' + id }); };
 function endMG(id: string, th: [number, number, number], score: number, itemId: string) {
-  cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
+  mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
   const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
   say('Result', [`Score ${score}${isBest ? ' (new personal best!)' : ` (best ${pb})`}. ${['No medal. Try again!', 'Bronze medal!', 'Silver medal!', 'GOLD medal!'][m]} Need ${th[Math.min(2, m)]} for the next medal.`]); void id; checkProgress(); persist();
 }
 function toggleMap() {
   let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 1024; el.height = 1024; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;width:min(92vmin,880px);height:min(92vmin,880px)'; document.body.appendChild(el);
     el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && save.visited.includes(s.id)) { pos.set(gx * CELL + CELL / 2, heightAt(gx * CELL + CELL / 2, gz * CELL + CELL / 2) + 1, gz * CELL + CELL / 2); vy = 0; toast(`Chimney-pipe to ${s.name}`); toggleMap(); } else toast('Visit a scene first to unlock fast travel'); }; }
-  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
+  mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; let mc = document.getElementById('mapclose'); if (!mc) { mc = document.createElement('button'); mc.id = 'mapclose'; mc.textContent = 'Close map'; mc.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:none'; mc.onclick = () => toggleMap(); document.body.appendChild(mc); } mc.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
 }
 
-const tmp = new THREE.Vector3(); let t0 = performance.now(); let wasGrounded = false; let nextShake = 0;
+let hudT = 0; const camGoal = new THREE.Vector3(); const tmp = new THREE.Vector3(); let t0 = performance.now(); let wasGrounded = false; let nextShake = 0;
 function frame(now: number) {
   requestAnimationFrame(frame); const rawDt = (now - t0) / 1000; const dt = Math.min(0.05, rawDt); t0 = now;
-  if (!started) { camera.position.set(70 + Math.sin(now / 6000) * 60, 40, 40); camera.lookAt(70, 18, 120); world.update(70, 70, collected); atmo.update(dt, camera.position, 'peak', 0, false); composer.render(); return; }
+  if (!started) { camera.position.set(70 + Math.sin(now / 6000) * 60, 40, 40); camera.lookAt(70, 18, 120); world.update(70, 70, collected); atmo.update(dt, camera.position, 'peak', 0, false); (gfx.bloom > 0 ? composer.render() : renderer.render(scene, camera)); return; }
   fpsAcc += rawDt; fpsN++; if (fpsAcc > 1) { const fps = fpsN / fpsAcc; hudEls.fps.textContent = `${fps.toFixed(0)} fps`; if (fps < 24 && pr > 0.7) { fpsLow++; if (fpsLow >= 3) { pr = Math.max(0.6, pr - 0.25); resize(); fpsLow = 0; } } else fpsLow = 0; fpsAcc = 0; fpsN = 0; }
   const set = save.settings; const reduced = set.reducedMotion;
   if (inDialog && typed < typeFull.length && !reduced) { typed += dt * 55; renderDialog(); }
@@ -160,7 +174,7 @@ function frame(now: number) {
     const sc = sceneAt(pos.x, pos.z); const biome = sc?.biome ?? 'peak';
     if (!inDialog) {
       const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - touch.y, r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + touch.x;
-      const run = keys.has('shift'); let target = run ? 17 : 9; const slope = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2;
+      const run = keys.has('shift'); let target = run ? 17 : 9; if (touch.mag > 0) target *= touch.mag > 0.9 ? 1.45 : Math.max(0.4, touch.mag); const slope = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2;
       const ice = biome === 'lake'; let accel = ice ? 5 : 22;
       if (f || r) { tmp.set(r, 0, -f).normalize(); const ang = Math.atan2(tmp.x, -tmp.z) + camYaw; const dx = Math.sin(ang), dz = -Math.cos(ang); const uphill = -(dx * (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + dz * (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2); target *= Math.max(0.55, Math.min(1.25, 1 + uphill * 0.18)); vel.x += (dx * target - vel.x) * Math.min(1, accel * dt); vel.z += (dz * target - vel.z) * Math.min(1, accel * dt); yaw = Math.atan2(vel.x, vel.z); }
       else { const fr = grounded ? (ice ? 0.6 : 12) : 1.5; vel.x -= vel.x * Math.min(1, fr * dt); vel.z -= vel.z * Math.min(1, fr * dt); }
@@ -177,26 +191,27 @@ function frame(now: number) {
     player.position.copy(pos); player.rotation.y = yaw + (wave > 1.5 ? clock * 10 : 0); const gp: Pose = { speed: sp, grounded, vy, wave, glide: keys.has(' ') && !grounded && vy < 0 && glide > 0, merry: save.merry, dash: dash > 0, talking: inDialog, t: clock, dt }; grumble.update(gp);
     { const dx = pos.x - pickle.position.x, dz = pos.z - pickle.position.z, d = Math.hypot(dx, dz); const ox = pickle.position.x, oz = pickle.position.z; const want = d > 4 ? Math.min(d - 3.5, (d > 14 ? 20 : 12) * dt) : 0; if (want > 0) { pickle.position.x += dx / d * want; pickle.position.z += dz / d * want; } if (d > 45) { pickle.position.x = pos.x - 3; pickle.position.z = pos.z - 3; } pickle.position.y = heightAt(pickle.position.x, pickle.position.z); const js = Math.hypot(pickle.position.x - ox, pickle.position.z - oz) / Math.max(dt, 0.001); const tgt = js > 1 ? Math.atan2(pickle.position.x - ox, pickle.position.z - oz) : Math.atan2(dx, dz); let da = tgt - pickle.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); pickle.rotation.y += da * Math.min(1, dt * 8); jaxRig.update({ speed: js, grounded: true, vy: 0, wave: sniffT > 0 ? 1 : 0, glide: false, merry: save.merry, dash: false, talking: false, t: clock, dt }); }
     if (sc && sc.id !== lastScene) { lastScene = sc.id; audio.setBiome(sc.biome); if (!save.visited.includes(sc.id)) { save.visited.push(sc.id); toast(`${sc.regionName}: ${sc.name}`); checkProgress(); persist(); } (scene.fog as THREE.FogExp2).density = { clear: 0.0018, snow: 0.003, blizzard: 0.009, fog: 0.012 }[sc.weather]; audio.setWind(sc.weather === 'blizzard' ? 1 : sc.weather === 'snow' ? 0.4 : 0.15); }
-    if (sc && npcScene !== sc.id) { npcScene = sc.id; npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs))); }
+    if (sc && npcScene !== sc.id) { npcScene = sc.id; disposeTree(npcGroup); npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs)), gfx.sprite); }
     updateNpcs(npcs, dt, pos, reduced);
     world.update(pos.x, pos.z, collected); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
     const near = world.nearest(pos, 7); for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken && i.pos.distanceTo(pos) < 2.6) collectStar(i);
     const nn = nearestNpc(5); if (!inDialog) $('help').textContent = nn ? `[E] Chat with ${nn.name}` : near ? `[E] ${near.kind === 'star' ? 'Grab star' : near.kind === 'minigame' ? 'Play ' + MINIGAMES[near.scene.minigame]?.title : 'Talk / story'}` : 'WASD move · Shift run · Space jump (x2) / glide · F dash · R snowball · B bark · H controls · Esc pause';
     // snowballs
-    for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.life -= dt; b.v.y -= 20 * dt; b.m.position.addScaledVector(b.v, dt); const hit = b.m.position.y <= heightAt(b.m.position.x, b.m.position.z) || b.life <= 0; const npcHit = npcs.find(n => n.mesh.position.distanceTo(b.m.position) < 2.2); if (hit || npcHit) { if (npcHit) { toast(`${npcHit.name} laughs: "Ha! A direct hit!"`); audio.sfx('splat'); } for (let k = 0; k < 4; k++) spawnTrail(b.m.position); scene.remove(b.m); balls.splice(i, 1); } }
-    for (let i = trail.length - 1; i >= 0; i--) { const t = trail[i]; t.life -= dt; (t.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, t.life); t.m.scale.setScalar(Math.max(0.01, t.life)); if (t.life <= 0) { scene.remove(t.m); trail.splice(i, 1); } }
+    for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.life -= dt; b.v.y -= 20 * dt; b.m.position.addScaledVector(b.v, dt); const hit = b.m.position.y <= heightAt(b.m.position.x, b.m.position.z) || b.life <= 0; const npcHit = npcs.find(n => n.mesh.position.distanceTo(b.m.position) < 2.2); if (hit || npcHit) { if (npcHit) { toast(`${npcHit.name} laughs: "Ha! A direct hit!"`); audio.sfx('splat'); } for (let k = 0; k < 4; k++) spawnTrail(b.m.position); scene.remove(b.m); (b.m.material as THREE.Material).dispose(); balls.splice(i, 1); } }
+    for (let i = trail.length - 1; i >= 0; i--) { const t = trail[i]; t.life -= dt; (t.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, t.life); t.m.scale.setScalar(Math.max(0.01, t.life)); if (t.life <= 0) { scene.remove(t.m); (t.m.material as THREE.Material).dispose(); trail.splice(i, 1); } }
     if (shake > 0) shake = Math.max(0, shake - dt * 1.4);
   }
   // camera follow with sprint FOV, head-bob and landing shake
   const sp2 = Math.hypot(vel.x, vel.z); camera.fov += ((set.fov + (sp2 > 12 && !reduced ? 10 : 0) + (dash > 0 ? 8 : 0)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
   const target = tmp.set(pos.x, pos.y + 3, pos.z); const cx = target.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, cz = target.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist; const cy = Math.max(target.y + Math.sin(camPitch) * camDist, heightAt(cx, cz) + 2);
-  camera.position.lerp(new THREE.Vector3(cx, cy, cz), 1 - Math.pow(0.0005, dt)); if (!reduced && shake > 0) { nextShake += dt; camera.position.x += Math.sin(nextShake * 90) * shake; camera.position.y += Math.cos(nextShake * 70) * shake; } if (!reduced && grounded && sp2 > 3) camera.position.y += Math.sin(bobT) * 0.05; camera.lookAt(target);
+  camera.position.lerp(camGoal.set(cx, cy, cz), 1 - Math.pow(0.0005, dt)); if (!reduced && shake > 0) { nextShake += dt; camera.position.x += Math.sin(nextShake * 90) * shake; camera.position.y += Math.cos(nextShake * 70) * shake; } if (!reduced && grounded && sp2 > 3) camera.position.y += Math.sin(bobT) * 0.05; camera.lookAt(target);
   if (!inDialog) { if (keys.has('q')) camYaw += 1.8 * dt; if (keys.has('z')) camYaw -= 1.8 * dt; }
   sun.position.set(pos.x - 80, 120, pos.z + 60); sun.target.position.copy(pos);
   const sc3 = sceneAt(pos.x, pos.z); const wind = sc3?.weather === 'blizzard' ? 14 : 3; atmo.update(dt, pos, sc3?.biome ?? 'peak', wind, reduced); audio.setNight(atmo.night > 0.5 ? 1 : 0); ((window as any).__stars.material as THREE.PointsMaterial).opacity = 0.35 + Math.max(0, atmo.night - 0.2) + Math.sin(clock * 3) * 0.1;
   const spd = sc3?.weather === 'blizzard' ? 14 : 7; const spn = snowGeo.attributes.position as THREE.BufferAttribute; for (let i = 0; i < SN; i++) { let y = spn.getY(i) - dt * spd; if (y < -2) y = 60; spn.setY(i, y); spn.setX(i, spn.getX(i) + (reduced ? 0 : dt * wind * 0.3)); if (spn.getX(i) > 60) spn.setX(i, -60); } spn.needsUpdate = true; snow.position.set(pos.x, pos.y, pos.z);
-  hud(); composer.render();
+  hudT += rawDt; if (hudT > 0.1) { hudT = 0; hud(); }
+  if (gfx.bloom > 0) composer.render(); else renderer.render(scene, camera);
 }
 function spawnTrail(p: THREE.Vector3) { if (trail.length > 60) return; const m = new THREE.Mesh(trailGeo, trailMat.clone()); m.position.set(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.2, p.z + (Math.random() - 0.5) * 0.8); scene.add(m); trail.push({ m, life: 0.8 }); }
 requestAnimationFrame(frame);

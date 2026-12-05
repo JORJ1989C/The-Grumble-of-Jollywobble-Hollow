@@ -9,7 +9,8 @@ const TINT: Record<Biome, { rock: number; grass: number; accent: number }> = {
   square: { rock: 0x9a9aa8, grass: 0xdfe8f5, accent: 0xc8102e }, workshop: { rock: 0x8a7a66, grass: 0xc9bfae, accent: 0xe08f2f }, lake: { rock: 0x9fc4de, grass: 0xd8f0ff, accent: 0x6cc4f2 },
   hills: { rock: 0xa89c80, grass: 0xd6c88a, accent: 0xffb347 }, docks: { rock: 0xb0bad8, grass: 0xeef2ff, accent: 0xffffff }, caves: { rock: 0x625a78, grass: 0x8a7aa8, accent: 0xff8cd9 }, heights: { rock: 0xb8a888, grass: 0xf0e2b0, accent: 0xff3b5c },
 };
-const mats = new Map<string, THREE.MeshStandardMaterial>(); const mat = (c: number, r = 0.9, e = 0) => { const k = `${c}-${r}-${e}`; let m = mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e }); mats.set(k, m); } return m; };
+Object.values(G).forEach(g => { g.userData.shared = true; });
+const mats = new Map<string, THREE.MeshStandardMaterial>(); const mat = (c: number, r = 0.9, e = 0) => { const k = `${c}-${r}-${e}`; let m = mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e ? c : 0, emissiveIntensity: e }); m.userData.shared = true; mats.set(k, m); } return m; };
 
 /** Dense ground clutter: rocks, grass blades, snow drifts, berries, pebbles, flowers. Count scales with graphics preset. */
 export function addClutter(g: THREE.Group, s: SceneDef, rnd: () => number, gfx: Gfx): number {

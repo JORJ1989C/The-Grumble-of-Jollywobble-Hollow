@@ -25,8 +25,8 @@ export class World {
   root = new THREE.Group(); chunks = new Map<number, Chunk>(); mats = new Map<string, THREE.Material>();
   geos = { cone: new THREE.ConeGeometry(1, 1, 7), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 10, 8) };
   gfx: Gfx = getGfx('ultra'); get quality() { return this.gfx.props; }
-  constructor(public three: THREE.Scene) { three.add(this.root); }
-  mat(c: number, rough = 0.8, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = this.mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0x000000, emissiveIntensity: emissive }); this.mats.set(k, m); } return m; }
+  constructor(public three: THREE.Scene) { three.add(this.root); Object.values(this.geos).forEach(g => { g.userData.shared = true; }); }
+  mat(c: number, rough = 0.8, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = this.mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0x000000, emissiveIntensity: emissive }); m.userData.shared = true; this.mats.set(k, m); } return m; }
 
   build(scene: SceneDef): Chunk {
     const g = new THREE.Group(); const pal = PALETTE[scene.biome]; const rnd = mulberry32(scene.seed);
@@ -65,7 +65,7 @@ export class World {
   update(px: number, pz: number, collected: Set<string>) {
     const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); const need = new Set<number>(); const radius = this.gfx.radius;
     for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) { const gx = cx + dx, gz = cz + dz; if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) continue; const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (!s) continue; need.add(s.id); if (!this.chunks.has(s.id)) { const c = this.build(s); this.chunks.set(s.id, c); c.items.forEach(i => { if (collected.has(i.id)) { i.taken = true; i.mesh.visible = false; } }); } }
-    for (const [id, c] of this.chunks) if (!need.has(id)) { this.root.remove(c.group); c.group.traverse(o => { const mm = o as THREE.Mesh; if (mm.geometry && !Object.values(this.geos).includes(mm.geometry as never)) mm.geometry.dispose(); }); this.chunks.delete(id); }
+    for (const [id, c] of this.chunks) if (!need.has(id)) { this.root.remove(c.group); c.group.traverse(o => { const mm = o as THREE.Mesh; if ((mm as THREE.InstancedMesh).isInstancedMesh) (mm as THREE.InstancedMesh).dispose(); if (mm.geometry && !mm.geometry.userData.shared) mm.geometry.dispose(); const mt = mm.material as THREE.Material | undefined; if (mt && !mt.userData.shared) mt.dispose(); }); this.chunks.delete(id); }
   }
   nearest(p: THREE.Vector3, range = 6): Interactable | null { let best: Interactable | null = null, bd = range; for (const c of this.chunks.values()) for (const i of c.items) { if (i.taken) continue; const d = i.pos.distanceTo(p); if (d < bd) { bd = d; best = i; } } return best; }
   animate(t: number, dt = 0.016) { for (const c of this.chunks.values()) { for (const o of c.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; if (o.userData.spinZ) o.rotation.z += o.userData.spinZ * dt; } }
