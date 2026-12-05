@@ -4,7 +4,7 @@ You are an autonomous senior game engineer, technical artist, level designer and
 
 ## 0. Legal and originality rules (non-negotiable)
 Do NOT use the name, characters, text, songs, or art of Dr. Seuss's "How the Grinch Stole Christmas" or any film/game adaptation. Build an ORIGINAL game in a whimsical, topsy-turvy, rhyming picture-book spirit with its own names and designs.
-- Hero: **Grumble Grizzlethorpe**, a grumpy, hairy, moss-green recluse who lives on a crooked mountain and hates the noise of the winter festival below. Original silhouette, original dog-like companion ("Pickle", a three-legged hound with antler-nubs).
+- Hero: **Grumble Grizzlethorpe**, a grumpy, hairy, moss-green recluse who lives on a crooked mountain and hates the noise of the winter festival below. Original silhouette, original dog-like companion ("Jax", a three-legged hound with antler-nubs).
 - Village: **Jollywobble Hollow**, whose cheerful folk are **Wobblers**.
 - Festival: **Glimmermas**.
 - Story arc (same emotional shape as classic redemption tales, original events): Grumble tries to sabotage Glimmermas, discovers the festival was never about the stuff, and ends by saving it and being welcomed in.
@@ -21,7 +21,7 @@ Do NOT use the name, characters, text, songs, or art of Dr. Seuss's "How the Gri
 ## 2. Gameplay requirements
 - Third-person controller (walk, run, jump, glide with a patched umbrella-sled, sled downhill, grapple-hook onto crooked roofs), controller + keyboard/mouse + touch support, remappable keys.
 - **Full original story playable start to finish** across 8 acts with cutscenes (in-engine, skippable), rhyming narration, voice-less dialogue with typewriter text and animal-noise "voices".
-- **Minigames (at least 25 distinct, reused with varied difficulty across scenes):** snowball target alley, sleigh-run racing, gift-wrap rush, cookie-bake rhythm game, ornament-hang platforming, lantern-lighting stealth, chimney hop, toy-assembly puzzle, ice-skating slalom, carol rhythm battle, hide-and-seek with Pickle, snowman-building physics, tinsel tug-of-war, clockwork-lock puzzles, fishing, kite flying, sled-dog herding, mischief meter "prank" scenarios (harmless and funny), and more. Each has score, medals, and unlocks.
+- **Minigames (at least 25 distinct, reused with varied difficulty across scenes):** snowball target alley, sleigh-run racing, gift-wrap rush, cookie-bake rhythm game, ornament-hang platforming, lantern-lighting stealth, chimney hop, toy-assembly puzzle, ice-skating slalom, carol rhythm battle, hide-and-seek with Jax, snowman-building physics, tinsel tug-of-war, clockwork-lock puzzles, fishing, kite flying, sled-dog herding, mischief meter "prank" scenarios (harmless and funny), and more. Each has score, medals, and unlocks.
 - Open-world activity density: something fun every ~20 seconds of travel. Fast travel via "chimney pipes" once discovered.
 - Progression: Mischief vs. Merry meter shapes dialogue and ending variants (4 endings), cosmetic unlocks (hats, scarves, sled skins), collectible "Glimmer Stars" (300), photo mode, achievements.
 - Save/load (localStorage), settings, pause, accessibility (subtitle size, reduced motion, colorblind-safe UI, hold-to-toggle options).

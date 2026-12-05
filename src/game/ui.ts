@@ -48,7 +48,7 @@ export function showPause(s: SaveData, onChange: () => void, onReset: () => void
 }
 export function showControls() {
   const el = panel('controls'); el.innerHTML = `<h2>Controls</h2><div class="row"><span>Move</span><b>WASD / arrows</b></div><div class="row"><span>Run</span><b>Shift</b></div><div class="row"><span>Jump / double jump / glide</span><b>Space (hold to glide)</b></div><div class="row"><span>Dash</span><b>F</b></div>
-  <div class="row"><span>Throw snowball</span><b>R</b></div><div class="row"><span>Interact / talk / grab</span><b>E</b></div><div class="row"><span>Bark with Pickle (find nearest star)</span><b>B</b></div><div class="row"><span>Emote wave</span><b>G</b></div><div class="row"><span>Camera</span><b>Drag, Q/Z, wheel zoom</b></div>
+  <div class="row"><span>Throw snowball</span><b>R</b></div><div class="row"><span>Interact / talk / grab</span><b>E</b></div><div class="row"><span>Bark with Jax (find nearest star)</span><b>B</b></div><div class="row"><span>Emote wave</span><b>G</b></div><div class="row"><span>Camera</span><b>Drag, Q/Z, wheel zoom</b></div>
   <div class="row"><span>Map (click a visited scene to fast travel)</span><b>M</b></div><div class="row"><span>Quest log / stats</span><b>Tab / I</b></div><div class="row"><span>Photo mode / filters</span><b>P / V</b></div><div class="row"><span>Music mute / night skip</span><b>N / T</b></div><div class="row"><span>Pause</span><b>Esc</b></div><p><small>H to close</small></p>`; el.style.display = 'block';
 }
 export function showCredits(s: SaveData) {

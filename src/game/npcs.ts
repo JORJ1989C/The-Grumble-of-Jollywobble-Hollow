@@ -4,7 +4,7 @@ import { heightAt } from './world';
 
 export const COUPLETS = [
   'The snow is deep, the cocoa hot, I wobble more than I should not.', 'A bell, a bow, a bit of cheer: that is the sort of thing we hold dear.', 'I lost a mitten, found a hat, and nobody here minds a bit of that.',
-  'Step on a puddle, hear it go crunch, then hurry up home for the Glimmermas lunch.', 'The lights are crooked, the tree leans left, but that is the way, so we are bereft... of straight things.', 'Pickle is wonderful! Do not tell Grumble I said so. Or do. He pretends not to know.',
+  'Step on a puddle, hear it go crunch, then hurry up home for the Glimmermas lunch.', 'The lights are crooked, the tree leans left, but that is the way, so we are bereft... of straight things.', 'Jax is wonderful! Do not tell Grumble I said so. Or do. He pretends not to know.',
   'A cookie for you, a cookie for me, a cookie for everyone under the tree.', 'The Grumble upon the hill? I leave him a scarf. He leaves it outside. We both know the score.', 'If you hear a noise in the night, it is the sleigh. If you hear a bigger noise, it is Gran, in her way.',
   'Count the stars, one, two, three: some hide in the places you are too grumpy to see.', 'My uncle ran off with a wheel of cheese. He said he would be back in a week. That was Wednesday, please.', 'The ice sings low and the fishes wear scarves. Do not ask me why. I only say what the lake carves.',
   'Whisper a wish, then do not tell: a wish untold will ring like a bell.', 'Wind in the chimney, snow on the sill, and a mouse who has taken my best blue quill.', 'A gift is not the thing in the box. It is the box, the bow, and the knock-knock-knocks.',

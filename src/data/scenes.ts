@@ -13,7 +13,7 @@ export const GRID = 10;
 export const REGIONS: { name: string; biome: Biome; scenes: [string, string][]; rhyme: string }[] = [
   { name: 'Crooked Peak', biome: 'peak', rhyme: 'Up on the crook where the cold winds croon.', scenes: [
     ['Grumble\'s Lopsided Lair', 'Wake up, grumble about the noise below.'], ['The Sneer Stairs', 'Count the 999 steps. Complain about each.'],
-    ['Icicle Orchard', 'Dodge falling icicles while picking frost-apples.'], ['Pickle\'s Pantry', 'Find your hound\'s buried bones.'],
+    ['Icicle Orchard', 'Dodge falling icicles while picking frost-apples.'], ['Jax\'s Pantry', 'Find your hound\'s buried bones.'],
     ['The Echo Ledge', 'Shout at the valley and hear it shout back.'], ['Wobbly Wind Bridge', 'Cross the bridge that sways to a tune.'],
     ['Soot Chimney Peak', 'Practice your chimney hops.'], ['The Gripe Garden', 'Water the grumpy weeds.'],
     ['Binocular Bluff', 'Spy on the village festival plans.'], ['Sled Launch', 'Rocket down the mountain.'] ] },

@@ -4,7 +4,7 @@ export const defaultSettings = (): Settings => ({ volume: 0.25, subtitle: 20, re
 const KEY = 'grumble-save-v1';
 export const emptySave = (): SaveData => ({ stars: [], visited: [], beats: [], mischief: 0, merry: 0, medals: {}, playSeconds: 0, pos: [70, 12, 70], achievements: [], hat: 'none', quests: [], finished: false, settings: defaultSettings(), talked: 0, bestMG: {} });
 export function loadSave(storage: Pick<Storage, 'getItem'> = localStorage): SaveData | null {
-  try { const raw = storage.getItem(KEY); if (!raw) return null; const d = JSON.parse(raw); return { ...emptySave(), ...d, settings: { ...defaultSettings(), ...(d.settings ?? {}) } }; } catch { return null; }
+  try { const raw = storage.getItem(KEY); if (!raw) return null; const d = JSON.parse(raw); if (Array.isArray(d.beats)) d.beats = d.beats.map((b: string) => b === 'pickle' ? 'jax' : b); return { ...emptySave(), ...d, settings: { ...defaultSettings(), ...(d.settings ?? {}) } }; } catch { return null; }
 }
 export function writeSave(s: SaveData, storage: Pick<Storage, 'setItem'> = localStorage) { try { storage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore quota */ } }
 export function medalFor(score: number, thresholds: [number, number, number]): 0 | 1 | 2 | 3 {

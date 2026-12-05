@@ -8,7 +8,7 @@ export const BEATS: Beat[] = [
   { id: 'wake', act: 1, scene: 0, speaker: 'Narrator', lines: [
     'High on the Crook, in a cave none could find, lived a Grumble of the grumpiest kind.',
     'He hated the bells, and the bows, and the cheer, and the jingle-jangle that rang every year.' ] },
-  { id: 'pickle', act: 1, scene: 3, speaker: 'Grumble', lines: ['Pickle, old hound, you have three legs and one job: sit still and agree with me.', '(Pickle wags. This is not agreement. It is joy.)'], merry: 1 },
+  { id: 'jax', act: 1, scene: 3, speaker: 'Grumble', lines: ['Jax, old hound, you have four good legs and one job: sit still and agree with me.', '(Jax wags. This is not agreement. It is joy.)'], merry: 1 },
   { id: 'binoculars', act: 1, scene: 8, speaker: 'Grumble', lines: ['Look at them down there, hanging lights on a tree. The noise! The glitter! It is pestering me!', 'Time for a plan. A small one. A sneaky one. A GREEN one.'], mischief: 1 },
   { id: 'woods', act: 2, scene: 10, speaker: 'The Trees', lines: ['Psst, did you hear? The Grumble is near!', 'He plans to take Glimmermas. Oh dear, oh dear!', 'We would gossip more, but we are trees, you see. We mostly just lean and look knowingly.'] },
   { id: 'fox', act: 2, scene: 15, speaker: 'Fox Fiddler', lines: ['A duel, you say? With fiddle and bow? You lose, you big grump, but you lose with a glow.'], merry: 1 },
@@ -20,7 +20,7 @@ export const BEATS: Beat[] = [
   { id: 'wrap', act: 5, scene: 49, speaker: 'Narrator', lines: ['He wrapped every gift with a scowl and a sigh, but the ribbons were neat and he could not say why.'], merry: 1 },
   { id: 'lake', act: 6, scene: 50, speaker: 'Narrator', lines: ['On Frostlake he slipped, and he slid, and he fell, and a penguin helped up the Grumble as well.'], merry: 2 },
   { id: 'aurora', act: 6, scene: 54, speaker: 'Grumble', lines: ['...It is rather pretty. The lights. In the sky. I suppose I might look at it. Just once. Just I.'], merry: 3 },
-  { id: 'lantern', act: 6, scene: 60, speaker: 'Pickle', lines: ['(Pickle drops a lantern at your feet. Glow, glow. Hound knows.)'], merry: 1 },
+  { id: 'lantern', act: 6, scene: 60, speaker: 'Jax', lines: ['(Jax drops a lantern at your feet. Glow, glow. Hound knows.)'], merry: 1 },
   { id: 'docks', act: 7, scene: 70, speaker: 'Gull', lines: ['Squawk! The Grumble stole nothing! The Grumble helps carry!', 'Squawk! The Grumble has feelings!'], merry: 1 },
   { id: 'caves', act: 7, scene: 80, speaker: 'Grumble', lines: ['What if they hate me? What if I stay up here, ticking and tocking, alone?'] },
   { id: 'doubts', act: 7, scene: 89, speaker: 'Narrator', lines: ['The doubts in the dark were no bigger than him, and he faced them, and found them quite small, and quite dim.'], merry: 3 },
@@ -30,7 +30,7 @@ export const BEATS: Beat[] = [
   { id: 'feast', act: 8, scene: 99, speaker: 'Mayor Wobblesworth', lines: ['Sit, dear Grumble! The seat by the tree is for you, for a feast is not a feast without you.'], merry: 5 },
 ];
 export function endingFor(mischief: number, merry: number): { title: string; text: string } {
-  if (merry >= 40 && mischief <= 8) return { title: 'The Warmest Hearth', text: 'Grumble carves the roast, tells a terrible joke, and everybody laughs. Even Pickle.' };
+  if (merry >= 40 && mischief <= 8) return { title: 'The Warmest Hearth', text: 'Grumble carves the roast, tells a terrible joke, and everybody laughs. Even Jax.' };
   if (merry >= 40) return { title: 'The Reformed Rascal', text: 'Grumble apologises for the sabotage. The Wobblers make him promise to keep pranking, but only on Tuesdays.' };
   if (merry >= 20) return { title: 'The Grumpy Guest', text: 'Grumble stays for exactly one cookie. He stays for six. He will deny it.' };
   return { title: 'The Crooked Compromise', text: 'Grumble waves from the hilltop, still grumbling, but a little less. Next year, maybe.' };
