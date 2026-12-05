@@ -4,13 +4,14 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { SCENES, CELL, sceneAt, type SceneDef } from './data/scenes';
+import { SCENES, CELL, sceneAt, MG_TITLES, type SceneDef } from './data/scenes';
 import { ACTS, BEATS, endingFor } from './data/story';
 import { World, heightAt, WORLD_SIZE } from './game/world';
 import { audio } from './game/audio';
 import { getGfx, GFX_ORDER, PRESETS } from './game/graphics';
 import { emptySave, loadSave, writeSave, medalFor, type SaveData } from './game/save';
-import { MINIGAMES } from './minigames/games';
+import type { MiniGame } from './minigames/types';
+import { installErrorLog, DebugOverlay } from './game/debug';
 import { Atmosphere } from './game/atmosphere';
 import { spawnNpcs, updateNpcs, type Npc } from './game/npcs';
 import { newAchievements, ACHIEVEMENTS, SIDE_QUESTS, questProgress } from './game/progress';
@@ -20,6 +21,8 @@ import { createGrumble, createJax, type Pose } from './game/characters';
 
 const $ = (id: string) => document.getElementById(id)!;
 const canvas = $('game') as HTMLCanvasElement;
+installErrorLog();
+if (!canvas.getContext('webgl2')) { $('title').innerHTML = '<h1>WebGL 2 is needed</h1><p>This game draws in 3D with WebGL 2, which this browser or device has switched off or does not support. Try updating your browser, turning on hardware acceleration, or opening the page in Safari (iOS 15+), Chrome, Edge or Firefox.</p>'; throw new Error('WebGL2 unavailable'); }
 const coarse = matchMedia('(pointer:coarse)').matches;
 const gfx = getGfx(loadSave()?.settings.graphics); const low = !gfx.shadows; void coarse;
 { const sel = $('gfx') as HTMLSelectElement; sel.innerHTML = GFX_ORDER.map(id => `<option value="${id}" ${id === gfx.id ? 'selected' : ''}>${PRESETS[id].label}${id === 'ultra' ? ' (default)' : ''}</option>`).join(''); sel.onchange = () => { const sv = loadSave() ?? emptySave(); sv.settings.graphics = sel.value; writeSave(sv); location.reload(); }; }
@@ -27,6 +30,7 @@ UI.injectCss(); const hudEls = UI.mountHud();
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.aa, powerPreference: 'high-performance' });
 let pr = Math.min(devicePixelRatio, gfx.pr); renderer.setPixelRatio(pr); renderer.shadowMap.enabled = gfx.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ctxLost = true; }); canvas.addEventListener('webglcontextrestored', () => { ctxLost = false; world.rebuild(); toast('Graphics restored'); });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x14204f); scene.fog = new THREE.FogExp2(0x2a3c7a, 0.003);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.5, gfx.far);
@@ -41,7 +45,7 @@ const atmo = new Atmosphere(scene, hemi, sun, gfx.particles);
 const SN = gfx.snow; const snowPos = new Float32Array(SN * 3); for (let i = 0; i < SN; i++) { snowPos[i * 3] = (Math.random() - 0.5) * (gfx.id === 'super' ? 170 : 120); snowPos[i * 3 + 1] = Math.random() * 60; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120; }
 const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3)); const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.85, depthWrite: false })); scene.add(snow);
 const trail: { m: THREE.Mesh; life: number }[] = []; const trailGeo = new THREE.SphereGeometry(0.25, 6, 5), trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
-const world = new World(scene); world.gfx = gfx;
+const world = new World(scene); world.gfx = gfx; const dbg = new DebugOverlay(renderer, () => ({ chunks: world.chunks.size, pending: world.pending.length, pr: pr.toFixed(2), gfx: gfx.id, errors: 0 }));
 
 const grumble = createGrumble(gfx.sprite), jaxRig = createJax(gfx.sprite); const player = grumble.group; const pickle = jaxRig.group; scene.add(player, pickle);
 function setHat(id: string) { grumble.setHat?.(null); const red = new THREE.MeshStandardMaterial({ color: 0xc8102e }), gold = new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffd35a, emissiveIntensity: 0.5 }); const g = new THREE.Group();
@@ -57,11 +61,18 @@ let save: SaveData = loadSave() ?? emptySave(); let started = false, paused = fa
 const collected = new Set<string>();
 const starId = (n: number) => `star-${Math.floor(n / 3)}-${n % 3}`; const rebuildCollected = () => { collected.clear(); save.stars.forEach(n => collected.add(starId(n))); };
 rebuildCollected();
-const keys = new Set<string>(); const pos = new THREE.Vector3(...save.pos); const vel = new THREE.Vector3(); let vy = 0, grounded = false, yaw = 0, camYaw = 0, camPitch = 0.35, camDist = 12, lastScene = -1, coyote = 0, jumpBuf = 0, jumpsLeft = 2, dash = 0, dashCd = 0, glide = 1, shake = 0, stepT = 0, bobT = 0, squash = 1, clock = 0, saveTimer = 0, achT = 0, fpsAcc = 0, fpsN = 0, fpsLow = 0, wave = 0, throwCd = 0, secretCode = '';
+let ctxLost = false; const keys = new Set<string>(); const pos = new THREE.Vector3(...save.pos); const vel = new THREE.Vector3(); let vy = 0, grounded = false, yaw = 0, camYaw = 0, camPitch = 0.35, camDist = 12, lastScene = -1, coyote = 0, jumpBuf = 0, jumpsLeft = 2, dash = 0, dashCd = 0, glide = 1, shake = 0, stepT = 0, bobT = 0, squash = 1, clock = 0, saveTimer = 0, achT = 0, fpsAcc = 0, fpsN = 0, wave = 0, throwCd = 0, secretCode = '';
 const balls: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = []; let npcs: Npc[] = []; const npcGroup = new THREE.Group(); scene.add(npcGroup); let npcScene = -1; const toastQ: string[] = []; let toastBusy = false; let sniff: THREE.Vector3 | null = null; let sniffT = 0;
 const FILTERS = ['none', 'sepia(.7) contrast(1.1)', 'grayscale(1) contrast(1.2)', 'saturate(1.7) contrast(1.05)', 'blur(0.6px) brightness(1.15) saturate(1.2)']; let filt = 0;
 
 function disposeTree(o: THREE.Object3D) { o.traverse(c => { const m = c as THREE.Mesh; if (m.geometry) m.geometry.dispose(); const mt = m.material as THREE.Material | THREE.Material[] | undefined; if (mt) (Array.isArray(mt) ? mt : [mt]).forEach(x => x.dispose()); }); }
+let ewma = 16.7, baseMs = 0, playMs = 0;
+/** Continuous dynamic resolution plus a thermal guard: slow frames lower the pixel ratio a step at a time, fast frames raise it back. */
+function adaptQuality() {
+  const target = save.settings.batterySaver ? 33.3 : 16.7; playMs += 1000; if (started && playMs > 60000 && !baseMs) baseMs = ewma;
+  if (ewma > target * 1.3 && pr > 0.5) { pr = Math.max(0.5, pr - 0.1); resize(); } else if (ewma < target * 0.85 && pr < gfx.pr) { pr = Math.min(gfx.pr, pr + 0.05); resize(); }
+  if (baseMs && playMs > 240000 && ewma > baseMs * 1.45 && pr <= 0.7 && !save.settings.batterySaver) { save.settings.batterySaver = true; toast('Your device is running hot: Battery saver (30 fps) is on'); persist(); } // thermal throttling heuristic
+}
 function applySettings() { const s = save.settings; syncTouch(); camera.fov = s.fov; camera.updateProjectionMatrix(); audio.setVolume(s.volume); $('dialog').style.fontSize = s.subtitle + 'px'; document.body.classList.toggle('reduced', s.reducedMotion); }
 function toast(t: string) { toastQ.push(t); if (!toastBusy) pump(); }
 function pump() { const t = toastQ.shift(); if (!t) { toastBusy = false; $('toast').style.opacity = '0'; return; } toastBusy = true; const el = $('toast'); el.textContent = t; el.style.opacity = '1'; setTimeout(pump, 2000); }
@@ -69,7 +80,7 @@ function persist() { save.pos = [pos.x, pos.y, pos.z]; writeSave(save); }
 addEventListener('pagehide', () => { if (started) persist(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && started) { persist(); } });
 
 addEventListener('keydown', e => {
-  const k = e.key.toLowerCase(); keys.add(k); if (!started) return;
+  const k = e.key.toLowerCase(); keys.add(k); if (k === 'f3') { e.preventDefault(); dbg.toggle(); return; } if (!started) return;
   if (k.length === 1) { secretCode = (secretCode + k).slice(-6); if (secretCode.endsWith('jax')) { toast('Jax does a happy spin! (secret: +2 Merry)'); save.merry += 2; wave = 2; audio.sfx('bark'); secretCode = ''; } }
   if (inDialog && (k === 'e' || k === ' ' || k === 'enter')) { nextLine(); return; }
   if (k === 'escape') { if (inMG) { quitMG(); return; } if (UI.isPanelOpen()) { UI.hidePanels(); paused = false; return; } paused = !paused; if (paused) UI.showPause(save, applySettings, (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, id => { save.hat = id; setHat(id); }, () => { UI.hidePanels(); paused = false; }); else UI.hidePanels(); return; }
@@ -142,15 +153,15 @@ function bark() { audio.sfx('bark'); wave = 0; let best: THREE.Vector3 | null = 
 function throwBall() { throwCd = 0.35; audio.sfx('throw'); const m = new THREE.Mesh(trailGeo, new THREE.MeshStandardMaterial({ color: 0xffffff })); m.scale.setScalar(1.6); m.position.copy(pos).add(new THREE.Vector3(0, 2.2, 0)); scene.add(m); const d = new THREE.Vector3(Math.sin(yaw), 0.35, Math.cos(yaw)).normalize(); balls.push({ m, v: d.multiplyScalar(26), life: 2 }); }
 
 function quitMG() { mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); toast('Left the minigame'); }
-let mgHandle: ReturnType<typeof MINIGAMES['snowball']['run']> | null = null; let mgRaf = 0;
-function startMG(sc: SceneDef, it: { id: string }) {
-  const g = MINIGAMES[sc.minigame]; if (!g) return; inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = `${g.title} — ${g.intro} (press Enter, Esc to quit)`;
+let mgHandle: ReturnType<MiniGame['run']> | null = null; let mgRaf = 0;
+async function startMG(sc: SceneDef, it: { id: string }) {
+  const { MINIGAMES } = await import('./minigames/games'); const g = MINIGAMES[sc.minigame]; if (!g) return; inMG = true; mob.showMgPad(sc.minigame); $('mg').style.display = 'flex'; $('mgtext').textContent = `${g.title} — ${g.intro} (press Enter, Esc to quit)`;
   const c = ($('mgc') as HTMLCanvasElement); const ctx = c.getContext('2d')!;
   const wait = (e: KeyboardEvent) => { if (e.key === 'Escape') { removeEventListener('keydown', wait); mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear(); return; } if (e.key !== 'Enter') return; removeEventListener('keydown', wait); $('mgtext').textContent = g.title; mgHandle = g.run(ctx, c.width, c.height, sc.difficulty, keys, score => endMG(g.id, g.thresholds, score, it.id)); let last = performance.now(); const loop = (t: number) => { if (!mgHandle) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; mgHandle.update(dt); mgHandle?.draw(); mgRaf = requestAnimationFrame(loop); }; mgRaf = requestAnimationFrame(loop); };
   addEventListener('keydown', wait);
   c.onclick = e => { const r = c.getBoundingClientRect(); mgHandle?.click?.((e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height); };
 }
-(window as any).__mg = (id: string) => { const sc = SCENES.find(s => s.minigame === id); if (sc) startMG(sc, { id: 'dbg-' + id }); };
+(window as any).__mg = (id: string) => { const sc = SCENES.find(s => s.minigame === id); if (sc) void startMG(sc, { id: 'dbg-' + id }); };
 function endMG(id: string, th: [number, number, number], score: number, itemId: string) {
   mob.hideMgPad(); cancelAnimationFrame(mgRaf); mgHandle?.stop(); mgHandle = null; $('mg').style.display = 'none'; inMG = false; keys.clear();
   const m = medalFor(score, th); const best = save.medals[itemId] ?? 0; if (m > best) { save.medals[itemId] = m; save.merry += (m - best) * 2; } const pb = save.bestMG[itemId] ?? 0; const isBest = score > pb; if (isBest) save.bestMG[itemId] = score; audio.sfx(m ? 'win' : 'miss');
@@ -164,9 +175,9 @@ function toggleMap() {
 
 let hudT = 0; const camGoal = new THREE.Vector3(); const tmp = new THREE.Vector3(); let t0 = performance.now(); let wasGrounded = false; let nextShake = 0;
 function frame(now: number) {
-  requestAnimationFrame(frame); const rawDt = (now - t0) / 1000; const dt = Math.min(0.05, rawDt); t0 = now;
+  requestAnimationFrame(frame); if (document.hidden || ctxLost) { t0 = now; return; } if (save.settings.batterySaver && now - t0 < 30) return; const rawDt = (now - t0) / 1000; const dt = Math.min(0.05, rawDt); t0 = now; dbg.frame(rawDt * 1000); ewma = ewma * 0.96 + rawDt * 1000 * 0.04;
   if (!started) { camera.position.set(70 + Math.sin(now / 6000) * 60, 40, 40); camera.lookAt(70, 18, 120); world.update(70, 70, collected); atmo.update(dt, camera.position, 'peak', 0, false); (gfx.bloom > 0 ? composer.render() : renderer.render(scene, camera)); return; }
-  fpsAcc += rawDt; fpsN++; if (fpsAcc > 1) { const fps = fpsN / fpsAcc; hudEls.fps.textContent = `${fps.toFixed(0)} fps`; if (fps < 24 && pr > 0.7) { fpsLow++; if (fpsLow >= 3) { pr = Math.max(0.6, pr - 0.25); resize(); fpsLow = 0; } } else fpsLow = 0; fpsAcc = 0; fpsN = 0; }
+  fpsAcc += rawDt; fpsN++; if (fpsAcc > 1) { const fps = fpsN / fpsAcc; hudEls.fps.textContent = `${fps.toFixed(0)} fps`; fpsAcc = 0; fpsN = 0; adaptQuality(); }
   const set = save.settings; const reduced = set.reducedMotion;
   if (inDialog && typed < typeFull.length && !reduced) { typed += dt * 55; renderDialog(); }
   if (!paused && !inMG) {
@@ -175,7 +186,7 @@ function frame(now: number) {
     if (!inDialog) {
       const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - touch.y, r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + touch.x;
       const run = keys.has('shift'); let target = run ? 17 : 9; if (touch.mag > 0) target *= touch.mag > 0.9 ? 1.45 : Math.max(0.4, touch.mag); const slope = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2;
-      const ice = biome === 'lake'; let accel = ice ? 5 : 22;
+      const ice = biome === 'lake'; const accel = ice ? 5 : 22;
       if (f || r) { tmp.set(r, 0, -f).normalize(); const ang = Math.atan2(tmp.x, -tmp.z) + camYaw; const dx = Math.sin(ang), dz = -Math.cos(ang); const uphill = -(dx * (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2 + dz * (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2); target *= Math.max(0.55, Math.min(1.25, 1 + uphill * 0.18)); vel.x += (dx * target - vel.x) * Math.min(1, accel * dt); vel.z += (dz * target - vel.z) * Math.min(1, accel * dt); yaw = Math.atan2(vel.x, vel.z); }
       else { const fr = grounded ? (ice ? 0.6 : 12) : 1.5; vel.x -= vel.x * Math.min(1, fr * dt); vel.z -= vel.z * Math.min(1, fr * dt); }
       if (Math.abs(slope) > 1.1 && grounded) { const gx = (heightAt(pos.x + 1, pos.z) - heightAt(pos.x - 1, pos.z)) / 2, gz = (heightAt(pos.x, pos.z + 1) - heightAt(pos.x, pos.z - 1)) / 2; vel.x -= gx * 6 * dt; vel.z -= gz * 6 * dt; } // steep slopes slide
@@ -193,10 +204,10 @@ function frame(now: number) {
     if (sc && sc.id !== lastScene) { lastScene = sc.id; audio.setBiome(sc.biome); if (!save.visited.includes(sc.id)) { save.visited.push(sc.id); toast(`${sc.regionName}: ${sc.name}`); checkProgress(); persist(); } (scene.fog as THREE.FogExp2).density = { clear: 0.0018, snow: 0.003, blizzard: 0.009, fog: 0.012 }[sc.weather]; audio.setWind(sc.weather === 'blizzard' ? 1 : sc.weather === 'snow' ? 0.4 : 0.15); }
     if (sc && npcScene !== sc.id) { npcScene = sc.id; disposeTree(npcGroup); npcGroup.clear(); npcs = spawnNpcs(npcGroup, sc, Math.max(0, Math.round((sc.biome === 'square' ? 8 : 4) * gfx.npcs)), gfx.sprite); }
     updateNpcs(npcs, dt, pos, reduced);
-    world.update(pos.x, pos.z, collected); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
+    world.update(pos.x, pos.z, collected, gfx.id === 'super' || gfx.id === 'ultra' ? 1 : 2); world.animate(clock, dt); if (saveTimer > 15) { saveTimer = 0; persist(); } if (achT > 2) { achT = 0; checkProgress(); }
     // magnet: stars nearby fly to you
     const near = world.nearest(pos, 7); for (const c of (world as any).chunks.values()) for (const i of c.items) if (i.kind === 'star' && !i.taken && i.pos.distanceTo(pos) < 2.6) collectStar(i);
-    const nn = nearestNpc(5); if (!inDialog) $('help').textContent = nn ? `[E] Chat with ${nn.name}` : near ? `[E] ${near.kind === 'star' ? 'Grab star' : near.kind === 'minigame' ? 'Play ' + MINIGAMES[near.scene.minigame]?.title : 'Talk / story'}` : 'WASD move · Shift run · Space jump (x2) / glide · F dash · R snowball · B bark · H controls · Esc pause';
+    const nn = nearestNpc(5); if (!inDialog) $('help').textContent = nn ? `[E] Chat with ${nn.name}` : near ? `[E] ${near.kind === 'star' ? 'Grab star' : near.kind === 'minigame' ? 'Play ' + MG_TITLES[near.scene.minigame] : 'Talk / story'}` : 'WASD move · Shift run · Space jump (x2) / glide · F dash · R snowball · B bark · H controls · Esc pause';
     // snowballs
     for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.life -= dt; b.v.y -= 20 * dt; b.m.position.addScaledVector(b.v, dt); const hit = b.m.position.y <= heightAt(b.m.position.x, b.m.position.z) || b.life <= 0; const npcHit = npcs.find(n => n.mesh.position.distanceTo(b.m.position) < 2.2); if (hit || npcHit) { if (npcHit) { toast(`${npcHit.name} laughs: "Ha! A direct hit!"`); audio.sfx('splat'); } for (let k = 0; k < 4; k++) spawnTrail(b.m.position); scene.remove(b.m); (b.m.material as THREE.Material).dispose(); balls.splice(i, 1); } }
     for (let i = trail.length - 1; i >= 0; i--) { const t = trail[i]; t.life -= dt; (t.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, t.life); t.m.scale.setScalar(Math.max(0.01, t.life)); if (t.life <= 0) { scene.remove(t.m); (t.m.material as THREE.Material).dispose(); trail.splice(i, 1); } }
@@ -216,7 +227,13 @@ function frame(now: number) {
 function spawnTrail(p: THREE.Vector3) { if (trail.length > 60) return; const m = new THREE.Mesh(trailGeo, trailMat.clone()); m.position.set(p.x + (Math.random() - 0.5) * 0.8, p.y + 0.2, p.z + (Math.random() - 0.5) * 0.8); scene.add(m); trail.push({ m, life: 0.8 }); }
 requestAnimationFrame(frame);
 
-function begin(cont: boolean) { if (!cont) { save = emptySave(); rebuildCollected(); } pos.set(save.pos[0], heightAt(save.pos[0], save.pos[2]) + 1, save.pos[2]); started = true; $('title').style.display = 'none'; audio.start(); audio.startWind(); applySettings(); setHat(save.hat); if (!cont) { afterDialog = () => { save.beats.push('wake'); persist(); toast('Press H any time for controls'); }; say('Narrator', BEATS[0].lines); } (window as any).__game = { save, pos, SCENES }; }
-$('start').onclick = () => begin(false); { const s = loadSave(); if (s && s.beats.length + s.visited.length > 0) { ($('cont') as HTMLElement).style.display = ''; $('cont').onclick = () => begin(true); } }
+async function begin(cont: boolean) {
+  if (!cont) { save = emptySave(); rebuildCollected(); } pos.set(save.pos[0], heightAt(save.pos[0], save.pos[2]) + 1, save.pos[2]); $('title').style.display = 'none'; audio.start(); audio.startWind(); applySettings(); setHat(save.hat);
+  const ld = $('loading'); ld.style.display = 'flex'; const bar = $('loadbar'); let total = 0, left = 1; do { left = world.update(pos.x, pos.z, collected, 1); total = Math.max(total, left + 1); bar.style.width = `${Math.round((1 - left / total) * 100)}%`; await new Promise(r => requestAnimationFrame(() => r(0))); } while (left > 0); ld.style.display = 'none'; started = true; void import('./minigames/games');
+  if (!cont) { afterDialog = () => { save.beats.push('wake'); persist(); toast('Press H any time for controls'); }; say('Narrator', BEATS[0].lines); } (window as any).__game = { save, pos, SCENES, renderer, world };
+}
+$('start').onclick = () => { void begin(false); }; { const s = loadSave(); if (s && s.beats.length + s.visited.length > 0) { ($('cont') as HTMLElement).style.display = ''; $('cont').onclick = () => { void begin(true); }; } }
 void WORLD_SIZE; void low;
-if (sessionStorage.getItem('autocont') && loadSave()) { sessionStorage.removeItem('autocont'); begin(true); }
+if (sessionStorage.getItem('autocont') && loadSave()) { sessionStorage.removeItem('autocont'); void begin(true); }
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* offline mode optional */ }); });

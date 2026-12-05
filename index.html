@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Grumble" />
 <meta name="theme-color" content="#000000" />
 <meta name="format-detection" content="telephone=no" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-180.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Ctext y=%278.5%27 font-size=%279%27%3E🎄%3C/text%3E%3C/svg%3E" />
 <title>The Grumble of Jollywobble Hollow</title>
 <style>
@@ -39,6 +41,7 @@
   <div class="pill" id="quest"></div><div class="pill" id="meter"></div>
 </div>
 <div id="toast"></div>
+<div id="loading" style="display:none;position:fixed;inset:0;background:#000;z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:#fff"><div style="font-size:20px">Loading Jollywobble Hollow…</div><div style="width:min(320px,70vw);height:6px;background:rgba(120,120,128,.4)"><div id="loadbar" style="height:100%;width:0;background:#30d158"></div></div></div>
 <div id="help">WASD move · Shift run · Space jump/glide · E interact · M map · P photo · Esc pause</div>
 <div id="dialog"></div>
 <div id="mg"><div id="mgtext"></div><canvas id="mgc" width="720" height="440"></canvas></div>

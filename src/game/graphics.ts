@@ -14,4 +14,4 @@ export const DEFAULT_GFX: GfxId = 'ultra';
 /** True on phones and tablets (iOS included, even iPadOS reporting as a Mac). */
 export function isMobile(): boolean { const ua = navigator.userAgent; return /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || matchMedia('(pointer:coarse)').matches; }
 /** Saved choice wins; otherwise phones get Mobile and everything else gets Ultra. */
-export function getGfx(id: string | undefined): Gfx { if (id && id in PRESETS) return PRESETS[id as GfxId]; return PRESETS[isMobile() ? 'mobile' : DEFAULT_GFX]; }
+export function getGfx(id: string | undefined): Gfx { if (id && id in PRESETS) return PRESETS[id as GfxId]; const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory; if (!isMobile() && mem && mem <= 2) return PRESETS.low; /* very low-memory desktops */ return PRESETS[isMobile() ? 'mobile' : DEFAULT_GFX]; }

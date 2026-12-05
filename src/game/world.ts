@@ -28,9 +28,9 @@ export class World {
   constructor(public three: THREE.Scene) { three.add(this.root); Object.values(this.geos).forEach(g => { g.userData.shared = true; }); }
   mat(c: number, rough = 0.8, emissive = 0) { const k = `${c}-${rough}-${emissive}`; let m = this.mats.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: rough, emissive: emissive ? c : 0x000000, emissiveIntensity: emissive }); m.userData.shared = true; this.mats.set(k, m); } return m; }
 
-  build(scene: SceneDef): Chunk {
+  build(scene: SceneDef, dist = 0): Chunk {
     const g = new THREE.Group(); const pal = PALETTE[scene.biome]; const rnd = mulberry32(scene.seed);
-    const ox = scene.gx * CELL, oz = scene.gz * CELL; const seg = this.gfx.seg;
+    const ox = scene.gx * CELL, oz = scene.gz * CELL; const far = dist >= 2; const seg = far ? Math.max(16, Math.round(this.gfx.seg / 2)) : this.gfx.seg; // distant chunks use a coarser mesh and no clutter (LOD)
     const geo = new THREE.PlaneGeometry(CELL, CELL, seg, seg); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position as THREE.BufferAttribute; const col = new Float32Array(p.count * 3); const base = new THREE.Color(pal.ground), acc = new THREE.Color(pal.accent);
     for (let i = 0; i < p.count; i++) { const wx = p.getX(i) + ox + CELL / 2, wz = p.getZ(i) + oz + CELL / 2; const h = heightAt(wx, wz); p.setY(i, h); const t = Math.min(1, Math.max(0, (Math.sin(wx * 0.11) * Math.cos(wz * 0.09) + 1) * 0.12)); const nz = (Math.sin(wx * 1.7) * Math.cos(wz * 1.3) + Math.sin(wx * 4.1 + wz * 3.3)) * 0.025 * (this.gfx.seg / 40); const cc = base.clone().lerp(acc, t).offsetHSL(0, 0, nz); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
@@ -58,14 +58,19 @@ export class World {
     if (scene.minigame !== 'none') mk('minigame', ox + CELL / 2 + 10, oz + CELL / 2 + 10, 0xff4f78, `mg-${scene.id}`, 2.2);
     mk('story', ox + CELL / 2, oz + CELL / 2 - 12, 0x6bff9e, `story-${scene.id}`, 1.8);
     for (let i = 0; i < scene.stars; i++) mk('star', ox + 15 + rnd() * (CELL - 30), oz + 15 + rnd() * (CELL - 30), 0xffd35a, `star-${scene.id}-${i}`, 0.9);
-    const spinners = decorate(g, scene, rnd, this.quality); addClutter(g, scene, rnd, this.gfx); this.root.add(g); return { group: g, scene, items, spinners };
+    const spinners = decorate(g, scene, rnd, this.quality * (far ? 0.4 : 1)); if (!far) addClutter(g, scene, rnd, this.gfx); this.root.add(g); return { group: g, scene, items, spinners };
   }
 
   rebuild() { for (const c of this.chunks.values()) this.root.remove(c.group); this.chunks.clear(); }
-  update(px: number, pz: number, collected: Set<string>) {
-    const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); const need = new Set<number>(); const radius = this.gfx.radius;
-    for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) { const gx = cx + dx, gz = cz + dz; if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) continue; const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (!s) continue; need.add(s.id); if (!this.chunks.has(s.id)) { const c = this.build(s); this.chunks.set(s.id, c); c.items.forEach(i => { if (collected.has(i.id)) { i.taken = true; i.mesh.visible = false; } }); } }
+  /** Chunks still waiting to be built. Building is spread over frames so entering a scene never hitches. */
+  pending: SceneDef[] = []; lastCollected: Set<string> = new Set();
+  update(px: number, pz: number, collected: Set<string>, budget = 1) {
+    this.lastCollected = collected; const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); const need = new Set<number>(); const radius = this.gfx.radius; const want: { s: SceneDef; d: number }[] = [];
+    for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) { const gx = cx + dx, gz = cz + dz; if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) continue; const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (!s) continue; need.add(s.id); if (!this.chunks.has(s.id)) want.push({ s, d: Math.abs(dx) + Math.abs(dz) }); }
+    want.sort((a, b) => a.d - b.d); this.pending = want.map(w => w.s);
+    for (let n = 0; n < budget && this.pending.length; n++) { const s = this.pending.shift()!; const d = Math.max(Math.abs(s.gx - cx), Math.abs(s.gz - cz)); const c = this.build(s, d); this.chunks.set(s.id, c); c.items.forEach(i => { if (collected.has(i.id)) { i.taken = true; i.mesh.visible = false; } }); }
     for (const [id, c] of this.chunks) if (!need.has(id)) { this.root.remove(c.group); c.group.traverse(o => { const mm = o as THREE.Mesh; if ((mm as THREE.InstancedMesh).isInstancedMesh) (mm as THREE.InstancedMesh).dispose(); if (mm.geometry && !mm.geometry.userData.shared) mm.geometry.dispose(); const mt = mm.material as THREE.Material | undefined; if (mt && !mt.userData.shared) mt.dispose(); }); this.chunks.delete(id); }
+    return this.pending.length;
   }
   nearest(p: THREE.Vector3, range = 6): Interactable | null { let best: Interactable | null = null, bd = range; for (const c of this.chunks.values()) for (const i of c.items) { if (i.taken) continue; const d = i.pos.distanceTo(p); if (d < bd) { bd = d; best = i; } } return best; }
   animate(t: number, dt = 0.016) { for (const c of this.chunks.values()) { for (const o of c.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; if (o.userData.spinZ) o.rotation.z += o.userData.spinZ * dt; } }
