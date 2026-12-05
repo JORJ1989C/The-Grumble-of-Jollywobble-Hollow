@@ -196,6 +196,15 @@ export const CAST2: CastSpec[] = [
   person('ming', 'Ming the Merciless (daydream)', X, 0x8a1a1a, 'I am Ming! I rule the galaxy, or at least this snowbank.', { scale: 1.3, skin: 0xd8c898, hair: 0x111111, feat: ['moustache', 'cape', 'scowl'] }),
   { id: 'bumpus2', name: "Bumpus's Other Hound", show: X, kind: 'quad', body: 0x3a2a1a, accent: 0xe8d0a8, scale: 0.9, tail: 'long', feat: ['floppyears', 'smallhooves'], line: 'Woof. Roughly: someone has left a turkey unattended.' },
   { id: 'bumpus3', name: "Bumpus's Third Hound", show: X, kind: 'quad', body: 0xa08060, accent: 0xe8d0a8, scale: 0.8, tail: 'long', feat: ['floppyears', 'smallhooves'], line: 'Woof woof. Roughly: there are many of us and we are very organised.' },
+  critter('plushbunny1', 'Plush Bunny', T, 0xf4e8e8, 'We are the background bunnies. We have no lines, but we have excellent ears.', 'long', ['bigeyes', 'bow'], 0.5),
+  critter('plushbunny2', 'Plush Bunny (Blue)', T, 0xb8d0f0, 'Hop, hop. Somebody has to hold the shelf up.', 'long', ['bigeyes', 'bowtie'], 0.5),
+  person('ragdoll', 'Rag Doll', T, 0xe8a0a0, 'Stitched with love and a little bit of string.', { scale: 0.65, hair: 0xd8483a, feat: ['pigtails', 'dress', 'stitches'] }),
+  person('porcelaindoll', 'Porcelain Doll', T, 0xa8c8f0, 'Do be careful. I chip if you so much as look at me firmly.', { scale: 0.65, skin: 0xfff0e8, hair: 0x3a2a1a, feat: ['dress', 'bow'] }),
+  person('jacobmarley', 'Jacob Marley', C, 0xb8b8c8, 'Mind the chains, mind the ledger, and mind my brother. He has the better jokes.', { scale: 1.1, skin: 0xd0d8e0, hair: 0xe8e8f0, feat: ['chains', 'ghostly', 'glasses'] }),
+  person('robertmarley', 'Robert Marley', C, 0xa8a8b8, 'Jacob forgets that I was a partner too. Waldorf-ishly speaking.', { scale: 1.1, skin: 0xd0d8e0, hair: 0xe8e8f0, feat: ['chains', 'ghostly', 'moustache'] }),
+  critter('squirrel2', 'Squirrel Chorus', E, 0xb0653a, 'We sing together, a little late, and extremely fluffy.', 'point', ['fluffytail', 'bigeyes'], 0.4),
+  person('waiter2', 'Singing Waiter (Tall)', X, 0xf4f4f4, 'Fa ra ra ra! Carolling is better on a full stomach.', { scale: 1.05, hair: 0x2a1a0a, skin: 0xe8c898, feat: ['apron', 'moustache'] }),
+  person('waiter3', 'Singing Waiter (Small)', X, 0xf4f4f4, 'Ra ra ra! I sing the high part. It is the only part I know.', { scale: 0.8, hair: 0x2a1a0a, skin: 0xe8c898, feat: ['apron'] }),
 ];
 CAST.push(...CAST2);
 
