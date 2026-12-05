@@ -9,7 +9,7 @@ import { SCENES, CELL, sceneAt, MG_TITLES, hasChallenge, type SceneDef } from '.
 import { ACTS, BEATS, endingFor } from './data/story';
 import { World, heightAt, WORLD_SIZE } from './game/world';
 import { audio } from './game/audio';
-import { getGfx, GFX_ORDER, PRESETS } from './game/graphics';
+import { getGfx, GFX_ORDER, PRESETS, DEFAULT_GFX } from './game/graphics';
 import { emptySave, loadSave, writeSave, medalFor, type SaveData } from './game/save';
 import type { MiniGame } from './minigames/types';
 import { installErrorLog, DebugOverlay } from './game/debug';
@@ -35,7 +35,7 @@ installErrorLog();
 if (!canvas.getContext('webgl2')) { $('title').innerHTML = '<h1>WebGL 2 is needed</h1><p>This game draws in 3D with WebGL 2, which this browser or device has switched off or does not support. Try updating your browser, turning on hardware acceleration, or opening the page in Safari (iOS 15+), Chrome, Edge or Firefox.</p>'; throw new Error('WebGL2 unavailable'); }
 const coarse = matchMedia('(pointer:coarse)').matches;
 const gfx = getGfx(loadSave()?.settings.graphics); const low = !gfx.shadows; void coarse;
-{ const sel = $('gfx') as HTMLSelectElement; sel.innerHTML = GFX_ORDER.map(id => `<option value="${id}" ${id === gfx.id ? 'selected' : ''}>${PRESETS[id].label}${id === 'ultra' ? ' (default)' : ''}</option>`).join(''); sel.onchange = () => { const sv = loadSave() ?? emptySave(); sv.settings.graphics = sel.value; writeSave(sv); location.reload(); }; }
+{ const sel = $('gfx') as HTMLSelectElement; sel.innerHTML = GFX_ORDER.map(id => `<option value="${id}" ${id === gfx.id ? 'selected' : ''}>${PRESETS[id].label}${id === DEFAULT_GFX ? ' (default)' : ''}</option>`).join(''); sel.onchange = () => { const sv = loadSave() ?? emptySave(); sv.settings.graphics = sel.value; writeSave(sv); location.reload(); }; }
 UI.injectCss(); const hudEls = UI.mountHud();
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.aa, powerPreference: 'high-performance' });
