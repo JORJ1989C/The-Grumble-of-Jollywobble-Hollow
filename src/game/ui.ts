@@ -9,7 +9,7 @@ const css = `
 .panel h2{margin:0 0 10px;color:#8fe36b}.panel h3{margin:14px 0 4px;color:#ffd35a}.panel .row{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:6px 0}
 .panel .done{color:#8fe36b}.panel .todo{opacity:.6}.panel button{font-size:16px;padding:6px 16px}.bar{height:8px;background:#26305f;border-radius:6px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#8fe36b}
 #compass{position:fixed;top:56px;left:50%;transform:translateX(-50%);font-size:15px;background:rgba(10,14,40,.65);border:2px solid #ffd35a;border-radius:16px;padding:4px 12px;pointer-events:none}
-#minimap{position:fixed;right:12px;top:56px;width:130px;height:130px;border:3px solid #ffd35a;border-radius:50%;background:#0b1030;pointer-events:none}
+#minimap{position:fixed;right:12px;top:56px;width:130px;height:130px;border:3px solid #ffd35a;background:#0b1030;pointer-events:none}
 #fps{position:fixed;left:12px;top:56px;font-size:12px;opacity:.6;pointer-events:none}
 .reduced *{transition:none!important}
 `;
@@ -60,7 +60,7 @@ export function mountHud() {
 }
 const REGION_COL = ['#e8f1ff', '#2f7d4a', '#ff97b3', '#ffd35a', '#e08f2f', '#6cc4f2', '#ffb347', '#b8c8ee', '#6b5b95', '#ff3b5c'];
 export function drawMinimap(cv: HTMLCanvasElement, px: number, pz: number, yaw: number, save: SaveData, target: { x: number; z: number } | null) {
-  const c = cv.getContext('2d')!; c.clearRect(0, 0, 130, 130); c.save(); c.beginPath(); c.arc(65, 65, 62, 0, 7); c.clip(); c.fillStyle = '#0b1030'; c.fillRect(0, 0, 130, 130); const k = 130 / (CELL * 3); c.translate(65, 65);
+  const c = cv.getContext('2d')!; c.clearRect(0, 0, 130, 130); c.save(); c.beginPath(); c.rect(2, 2, 126, 126); c.clip(); c.fillStyle = '#0b1030'; c.fillRect(0, 0, 130, 130); const k = 130 / (CELL * 3); c.translate(65, 65);
   for (const s of SCENES) { const cx = (s.gx * CELL + CELL / 2 - px) * k, cz = (s.gz * CELL + CELL / 2 - pz) * k; if (Math.abs(cx) > 120 || Math.abs(cz) > 120) continue; c.fillStyle = save.visited.includes(s.id) ? REGION_COL[s.region] : '#1c2550'; c.globalAlpha = 0.8; c.fillRect(cx - CELL * k / 2 + 1, cz - CELL * k / 2 + 1, CELL * k - 2, CELL * k - 2); }
   c.globalAlpha = 1; if (target) { const tx = Math.max(-58, Math.min(58, (target.x - px) * k)), tz = Math.max(-58, Math.min(58, (target.z - pz) * k)); c.fillStyle = '#ffd35a'; c.beginPath(); c.arc(tx, tz, 4, 0, 7); c.fill(); }
   c.rotate(yaw); c.fillStyle = '#c8102e'; c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(-6, 6); c.fill(); c.restore();

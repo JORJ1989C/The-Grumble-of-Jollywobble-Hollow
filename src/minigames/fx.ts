@@ -23,8 +23,8 @@ export const fx = {
     if (flashT > 0) { c.globalAlpha = flashT * 2.5; c.fillStyle = flashC; c.fillRect(0, 0, w, h); c.globalAlpha = 1; flashT -= dt; }
   },
   hud(c: CanvasRenderingContext2D, w: number, left: string, right = '', frac = -1) {
-    c.fillStyle = 'rgba(8,12,40,.7)'; c.beginPath(); c.roundRect(10, 8, w - 20, 40, 14); c.fill(); c.strokeStyle = '#ffd35a'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#fff'; c.font = '20px Georgia'; c.fillText(left, 24, 35); if (right) { c.textAlign = 'right'; c.fillText(right, w - 24, 35); c.textAlign = 'left'; }
-    if (frac >= 0) { c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(24, 42, w - 48, 3); c.fillStyle = '#8fe36b'; c.fillRect(24, 42, (w - 48) * Math.max(0, Math.min(1, frac)), 3); }
+    c.fillStyle = 'rgba(28,28,30,.78)'; c.fillRect(0, 0, w, 52); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 52, w, 1); c.fillStyle = '#fff'; c.font = '600 19px -apple-system, system-ui, sans-serif'; c.fillText(left, 24, 33); if (right) { c.textAlign = 'right'; c.fillText(right, w - 24, 33); c.textAlign = 'left'; }
+    if (frac >= 0) { c.fillStyle = 'rgba(120,120,128,.4)'; c.fillRect(24, 44, w - 48, 3); c.fillStyle = '#30d158'; c.fillRect(24, 44, (w - 48) * Math.max(0, Math.min(1, frac)), 3); }
   },
   glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); },
   emoji(c: CanvasRenderingContext2D, e: string, x: number, y: number, size = 36, shadow = true) { c.font = `${size}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; if (shadow) { c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x, y + size * 0.55, size * 0.4, size * 0.12, 0, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.fillText(e, x, y); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; },
