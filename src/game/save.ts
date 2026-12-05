@@ -1,11 +1,11 @@
 export interface Settings {
   volume: number; subtitle: number; reducedMotion: boolean; fov: number; sensitivity: number; invertY: boolean; graphics: string; touchControls: boolean;
-  musicVol: number; sfxVol: number; voiceVol: number; lang: string; highContrast: boolean; colorblind: string; leftHanded: boolean; touchScale: number; touchOpacity: number; batterySaver: boolean;
+  musicVol: number; sfxVol: number; voiceVol: number; lang: string; highContrast: boolean; colorblind: string; leftHanded: boolean; touchScale: number; touchOpacity: number; batterySaver: boolean; unlockAll: boolean;
   keys: Record<string, string>;
 }
 export const defaultSettings = (): Settings => ({
   volume: 0.25, subtitle: 20, reducedMotion: false, fov: 60, sensitivity: 1, invertY: false, graphics: '', touchControls: false,
-  musicVol: 1, sfxVol: 1, voiceVol: 1, lang: 'en', highContrast: false, colorblind: 'none', leftHanded: false, touchScale: 1, touchOpacity: 0.8, batterySaver: false, keys: {},
+  musicVol: 1, sfxVol: 1, voiceVol: 1, lang: 'en', highContrast: false, colorblind: 'none', leftHanded: false, touchScale: 1, touchOpacity: 0.8, batterySaver: false, unlockAll: false, keys: {},
 });
 export interface SaveData {
   version: number; stars: number[]; visited: number[]; beats: string[]; mischief: number; merry: number; medals: Record<string, number>; playSeconds: number; pos: [number, number, number];

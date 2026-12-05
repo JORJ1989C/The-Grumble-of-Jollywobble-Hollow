@@ -14,20 +14,20 @@ const hide = (el: HTMLElement) => { el.style.display = 'none'; };
 const closeBtn = (el: HTMLElement, label = t('close'), fn?: () => void) => { const b = document.createElement('button'); b.className = 'x-close'; b.textContent = label; b.onclick = () => { hide(el); fn?.(); }; el.appendChild(b); };
 const q = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export interface PauseHooks { onChange(): void; onGfx(id: string): void; onReset(): void; onHat(id: string): void; onResume(): void; next?(): string[]; open(name: 'options' | 'shop' | 'keys' | 'jukebox' | 'diag' | 'journal'): void }
+export interface PauseHooks { onChange(): void; onGfx(id: string): void; onReset(): void; onHat(id: string): void; onResume(): void; next?(): string[]; open(name: 'options' | 'shop' | 'keys' | 'jukebox' | 'diag' | 'arcade' | 'journal'): void }
 export function showPause(s: SaveData, h: PauseHooks) {
-  const el = panel('pause'); const st = s.settings; const hats = unlockedHats(s.stars.length, s.owned);
+  const el = panel('pause'); const st = s.settings; const hats = s.settings.unlockAll ? HATS : unlockedHats(s.stars.length, s.owned);
   el.innerHTML = `<h2>${t('paused')}</h2>
   ${h.next ? `<h3>Next up</h3>${h.next().map(x => `<div class="row"><span>${x}</span></div>`).join('')}` : ''}
   <div class="row"><label>${t('graphics')}</label><select id="s-gfx">${GFX_ORDER.map(id => `<option value="${id}" ${getGfx(st.graphics).id === id ? 'selected' : ''}>${PRESETS[id].label}</option>`).join('')}</select></div>
   <div class="row"><label>${t('volume')}</label><input id="s-vol" type="range" min="0" max="1" step="0.05" value="${st.volume}" aria-label="${t('volume')}"></div>
   <div class="row"><label>${t('hat')}</label><select id="s-hat">${HATS.map(x => `<option value="${x.id}" ${s.hat === x.id ? 'selected' : ''} ${hats.includes(x) ? '' : 'disabled'}>${x.name}${hats.includes(x) ? '' : ' 🔒'}</option>`).join('')}</select></div>
-  <div class="row grid"><button id="p-journal">${t('journal')}</button><button id="p-shop">${t('shop')}</button><button id="p-options">${t('options')}</button><button id="p-keys">${t('controls')}</button><button id="p-jukebox">${t('jukebox')}</button><button id="p-diag">${t('diagnostics')}</button></div>
+  <div class="row grid"><button id="p-journal">${t('journal')}</button><button id="p-shop">${t('shop')}</button><button id="p-options">${t('options')}</button><button id="p-keys">${t('controls')}</button><button id="p-jukebox">${t('jukebox')}</button><button id="p-diag">${t('diagnostics')}</button>${st.unlockAll ? '<button id="p-arcade">🕹 Minigame arcade</button>' : ''}</div>
   <div class="row"><button id="s-resume">${t('resume')}</button><button id="s-reset" style="background:#444">${t('resetSave')}</button></div>`; el.style.display = 'block';
   q('s-vol').addEventListener('input', () => { st.volume = +(q<HTMLInputElement>('s-vol').value); h.onChange(); });
   q<HTMLSelectElement>('s-gfx').onchange = e => h.onGfx((e.target as HTMLSelectElement).value); q<HTMLSelectElement>('s-hat').onchange = e => h.onHat((e.target as HTMLSelectElement).value);
   q('s-resume').onclick = h.onResume; q('s-reset').onclick = () => { if (confirm('Erase all progress?')) h.onReset(); };
-  (['journal', 'shop', 'options', 'keys', 'jukebox', 'diag'] as const).forEach(n => { q('p-' + n).onclick = () => h.open(n); });
+  (['journal', 'shop', 'options', 'keys', 'jukebox', 'diag', 'arcade'] as const).forEach(n => { const b = document.getElementById('p-' + n); if (b) b.onclick = () => h.open(n); });
 }
 
 export function showOptions(s: SaveData, onChange: () => void, onImport: (d: SaveData) => void, onBack: () => void) {
@@ -38,18 +38,18 @@ export function showOptions(s: SaveData, onChange: () => void, onImport: (d: Sav
     slider('o-music', t('music'), st.musicVol, 0, 1, 0.05) + slider('o-sfx', t('sfx'), st.sfxVol, 0, 1, 0.05) + slider('o-voice', t('voice'), st.voiceVol, 0, 1, 0.05) + slider('o-sub', t('subtitle'), st.subtitle, 14, 34, 1) + slider('o-fov', t('fov'), st.fov, 45, 95, 1) + slider('o-sens', t('sens'), st.sensitivity, 0.3, 2.5, 0.1) +
     toggle('o-inv', t('invert'), st.invertY) + toggle('o-red', t('reduced'), st.reducedMotion) + toggle('o-con', t('contrast'), st.highContrast) +
     `<div class="row"><label for="o-cb">${t('colorblind')}</label><select id="o-cb">${['none', 'protanopia', 'deuteranopia', 'tritanopia'].map(v => `<option value="${v}" ${st.colorblind === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>` +
-    toggle('o-touch', t('touch'), st.touchControls) + toggle('o-left', t('leftHanded'), st.leftHanded) + slider('o-tsize', t('touchSize'), st.touchScale, 0.7, 1.5, 0.05) + slider('o-top', t('touchOpacity'), st.touchOpacity, 0.3, 1, 0.05) + toggle('o-bat', t('battery'), st.batterySaver) +
+    toggle('o-touch', t('touch'), st.touchControls) + toggle('o-left', t('leftHanded'), st.leftHanded) + slider('o-tsize', t('touchSize'), st.touchScale, 0.7, 1.5, 0.05) + slider('o-top', t('touchOpacity'), st.touchOpacity, 0.3, 1, 0.05) + toggle('o-bat', t('battery'), st.batterySaver) + toggle('o-unlock', '🔓 Unlock all (every scene, minigame, hat, scarf and collar)', st.unlockAll) +
     `<h3>${t('saveCodes')}</h3><div class="row"><button id="o-exp">${t('exportSave')}</button></div><div class="row"><input id="o-code" placeholder="${t('pasteHere')}" style="flex:1;background:rgba(120,120,128,.3);color:#fff;border:none;padding:10px;font-size:15px"><button id="o-imp">${t('importSave')}</button></div><p id="o-msg"></p>`;
   closeBtn(el, t('back'), onBack); el.style.display = 'block';
-  const apply = () => { st.lang = q<HTMLSelectElement>('o-lang').value; st.musicVol = +q<HTMLInputElement>('o-music').value; st.sfxVol = +q<HTMLInputElement>('o-sfx').value; st.voiceVol = +q<HTMLInputElement>('o-voice').value; st.subtitle = +q<HTMLInputElement>('o-sub').value; st.fov = +q<HTMLInputElement>('o-fov').value; st.sensitivity = +q<HTMLInputElement>('o-sens').value; st.invertY = q<HTMLInputElement>('o-inv').checked; st.reducedMotion = q<HTMLInputElement>('o-red').checked; st.highContrast = q<HTMLInputElement>('o-con').checked; st.colorblind = q<HTMLSelectElement>('o-cb').value; st.touchControls = q<HTMLInputElement>('o-touch').checked; st.leftHanded = q<HTMLInputElement>('o-left').checked; st.touchScale = +q<HTMLInputElement>('o-tsize').value; st.touchOpacity = +q<HTMLInputElement>('o-top').value; st.batterySaver = q<HTMLInputElement>('o-bat').checked; onChange(); };
-  ['o-lang', 'o-music', 'o-sfx', 'o-voice', 'o-sub', 'o-fov', 'o-sens', 'o-inv', 'o-red', 'o-con', 'o-cb', 'o-touch', 'o-left', 'o-tsize', 'o-top', 'o-bat'].forEach(id => q(id).addEventListener('input', apply));
+  const apply = () => { st.unlockAll = q<HTMLInputElement>('o-unlock').checked; st.lang = q<HTMLSelectElement>('o-lang').value; st.musicVol = +q<HTMLInputElement>('o-music').value; st.sfxVol = +q<HTMLInputElement>('o-sfx').value; st.voiceVol = +q<HTMLInputElement>('o-voice').value; st.subtitle = +q<HTMLInputElement>('o-sub').value; st.fov = +q<HTMLInputElement>('o-fov').value; st.sensitivity = +q<HTMLInputElement>('o-sens').value; st.invertY = q<HTMLInputElement>('o-inv').checked; st.reducedMotion = q<HTMLInputElement>('o-red').checked; st.highContrast = q<HTMLInputElement>('o-con').checked; st.colorblind = q<HTMLSelectElement>('o-cb').value; st.touchControls = q<HTMLInputElement>('o-touch').checked; st.leftHanded = q<HTMLInputElement>('o-left').checked; st.touchScale = +q<HTMLInputElement>('o-tsize').value; st.touchOpacity = +q<HTMLInputElement>('o-top').value; st.batterySaver = q<HTMLInputElement>('o-bat').checked; onChange(); };
+  ['o-lang', 'o-music', 'o-sfx', 'o-voice', 'o-sub', 'o-fov', 'o-sens', 'o-inv', 'o-red', 'o-con', 'o-cb', 'o-touch', 'o-left', 'o-tsize', 'o-top', 'o-bat', 'o-unlock'].forEach(id => q(id).addEventListener('input', apply));
   q('o-lang').addEventListener('change', () => { apply(); showOptions(s, onChange, onImport, onBack); });
   q('o-exp').onclick = async () => { const code = exportSave(s); q<HTMLInputElement>('o-code').value = code; try { await navigator.clipboard.writeText(code); q('o-msg').textContent = t('copied'); } catch { q('o-msg').textContent = code.slice(0, 40) + '…'; } };
   q('o-imp').onclick = () => { const d = importSave(q<HTMLInputElement>('o-code').value); if (!d) { q('o-msg').textContent = t('badCode'); return; } onImport(d); q('o-msg').textContent = t('imported'); };
 }
 
 export function showShop(s: SaveData, buy: (id: string) => string, onBack: () => void) {
-  const el = panel('shop'); const row = (it: typeof SHOP[number]) => { const own = s.owned.includes(it.id); const eq = it.kind === 'hat' ? s.hat === it.value : it.kind === 'scarf' ? s.outfit.scarf === it.value : s.outfit.collar === it.value; return `<div class="row"><span>${it.name}</span>${own ? `<button data-id="${it.id}" ${eq ? 'disabled' : ''}>${eq ? t('equipped') : t('equip')}</button>` : `<button data-id="${it.id}">${t('buy')} · ${it.price} 🪙</button>`}</div>`; };
+  const el = panel('shop'); const row = (it: typeof SHOP[number]) => { const own = s.settings.unlockAll || s.owned.includes(it.id); const eq = it.kind === 'hat' ? s.hat === it.value : it.kind === 'scarf' ? s.outfit.scarf === it.value : s.outfit.collar === it.value; return `<div class="row"><span>${it.name}</span>${own ? `<button data-id="${it.id}" ${eq ? 'disabled' : ''}>${eq ? t('equipped') : t('equip')}</button>` : `<button data-id="${it.id}">${t('buy')} · ${it.price} 🪙</button>`}</div>`; };
   el.innerHTML = `<h2>${t('shop')}</h2><div class="row"><b>${t('coins')}</b><b>🪙 ${s.coins}</b></div><h3>Hats</h3>${SHOP.filter(i => i.kind === 'hat').map(row).join('')}<h3>Grumble's scarf</h3>${SHOP.filter(i => i.kind === 'scarf').map(row).join('')}<h3>Jax's collar</h3>${SHOP.filter(i => i.kind === 'collar').map(row).join('')}<p id="shop-msg"></p>`;
   closeBtn(el, t('back'), onBack); el.style.display = 'block'; el.querySelectorAll('button[data-id]').forEach(b => { (b as HTMLButtonElement).onclick = () => { const m = buy((b as HTMLElement).dataset.id!); showShop(s, buy, onBack); q('shop-msg').textContent = m; }; });
 }
@@ -84,4 +84,9 @@ export function showStatsPanel(s: SaveData) {
 export function showJukebox(themes: { id: string; name: string; unlocked: boolean }[], play: (id: string) => void, stop: () => void, onBack: () => void) {
   const el = panel('jukebox'); el.innerHTML = `<h2>${t('jukebox')}</h2>` + themes.map(x => `<div class="row ${x.unlocked ? '' : 'todo'}"><span>${x.unlocked ? '🎵' : '🔒'} ${x.name}</span>${x.unlocked ? `<button data-t="${x.id}">▶</button>` : ''}</div>`).join('') + `<div class="row"><button id="jb-stop">■ Stop and return to the world music</button></div>`;
   closeBtn(el, t('back'), onBack); el.style.display = 'block'; el.querySelectorAll('button[data-t]').forEach(b => { (b as HTMLButtonElement).onclick = () => play((b as HTMLElement).dataset.t!); }); q('jb-stop').onclick = stop;
+}
+
+export function showArcade(games: [string, string][], play: (id: string) => void, onBack: () => void) {
+  const el = panel('arcade'); el.innerHTML = `<h2>🕹 Minigame arcade</h2>` + games.map(([id, name]) => `<div class="row"><span>${name}</span><button data-g="${id}">Play</button></div>`).join('');
+  closeBtn(el, t('back'), onBack); el.style.display = 'block'; el.querySelectorAll('button[data-g]').forEach(b => { (b as HTMLButtonElement).onclick = () => play((b as HTMLElement).dataset.g!); });
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased - unlock all
+- Options: "Unlock all" toggle opens fast travel to every scene, all hats, scarves and collars, and adds a Minigame arcade to the pause menu
+
 ## Unreleased - claymation pass
 - Claymation look: lumpy clay bump on everything, clearcoat sheen, 12 fps stop-motion poses and a boil/ink/grain style pass
 - Skinnier Grumble; default graphics now High (mobile keeps its own preset, slightly fewer props)

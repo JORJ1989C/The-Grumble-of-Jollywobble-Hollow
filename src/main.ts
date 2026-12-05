@@ -96,6 +96,7 @@ const kb = (id: string) => keyOf(save.settings, id);
 const openPanel = (name: string) => {
   const back = () => openPause();
   if (name === 'options') UI2.showOptions(save, applySettings, d => { save = d; rebuildCollected(); persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, back);
+  else if (name === 'arcade') { UI2.showArcade(Object.entries(MG_TITLES), id => { const sc = SCENES.find(x => x.minigame === id); if (sc) { UI.hidePanels(); paused = false; void startMG(sc, { id: 'arcade-' + id }); } }, back); }
   else if (name === 'shop') UI2.showShop(save, buy, back);
   else if (name === 'keys') UI2.showKeybinds(save, () => { persist(); }, back);
   else if (name === 'journal') UI2.showJournal(save, Object.keys(MG_TITLES), back);
@@ -111,7 +112,7 @@ function nextSteps(): string[] {
 function openPause() { UI.hidePanels(); UI2.showPause(save, { onChange: applySettings, onGfx: (id: string) => { save.settings.graphics = id; persist(); sessionStorage.setItem('autocont', '1'); location.reload(); }, onReset: () => { save = emptySave(); rebuildCollected(); persist(); location.reload(); }, onHat: id => { save.hat = id; setHat(id); persist(); }, onResume: () => { UI.hidePanels(); paused = false; }, next: nextSteps, open: openPanel }); }
 function buy(id: string): string {
   const it = SHOP.find(x => x.id === id); if (!it) return 'Unknown item';
-  if (!save.owned.includes(id)) { if (save.coins < it.price) return `Need ${it.price - save.coins} more coins`; save.coins -= it.price; save.owned.push(id); }
+  if (!save.settings.unlockAll && !save.owned.includes(id)) { if (save.coins < it.price) return `Need ${it.price - save.coins} more coins`; save.coins -= it.price; save.owned.push(id); }
   if (it.kind === 'hat') { save.hat = it.value; setHat(it.value); } else if (it.kind === 'scarf') { save.outfit.scarf = it.value; grumble.setColor?.('scarf', it.value); } else { save.outfit.collar = it.value; jaxRig.setColor?.('collar', it.value); }
   audio.sfx('win'); persist(); return `Equipped ${it.name}`;
 }
@@ -341,7 +342,7 @@ function endMG(id: string, th: [number, number, number], score: number, itemId: 
 }
 function toggleMap() {
   let el = document.getElementById('map') as HTMLCanvasElement | null; if (!el) { el = document.createElement('canvas'); el.id = 'map'; el.width = 1024; el.height = 1024; el.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:4px solid #ffd35a;border-radius:12px;z-index:4;display:none;cursor:pointer;width:min(92vmin,880px);height:min(92vmin,880px)'; document.body.appendChild(el);
-    el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && save.visited.includes(s.id)) { { const tx = gx * CELL + CELL / 2, tz = gz * CELL + CELL / 2 - 4; pos.set(tx, heightAt(tx, tz) + 1, tz); vy = 0; vel.set(0, 0, 0); pickle.position.set(tx - 2, pos.y, tz - 2); audio.sfx('win'); particles.confetti(pos); canvas.animate([{ filter: 'brightness(3)' }, { filter: 'brightness(1)' }], { duration: 450 }); toast(`Chimney-pipe to ${s.name}`); toggleMap(); } } else toast(s ? 'Visit this scene on foot first to unlock fast travel. Follow the gold rings for a speed boost!' : 'Nothing there'); }; }
+    el.onclick = e => { const r = el!.getBoundingClientRect(); const gx = Math.floor((e.clientX - r.left) / r.width * 10), gz = Math.floor((e.clientY - r.top) / r.height * 10); const s = SCENES.find(s => s.gx === gx && s.gz === gz); if (s && (save.settings.unlockAll || save.visited.includes(s.id))) { { const tx = gx * CELL + CELL / 2, tz = gz * CELL + CELL / 2 - 4; pos.set(tx, heightAt(tx, tz) + 1, tz); vy = 0; vel.set(0, 0, 0); pickle.position.set(tx - 2, pos.y, tz - 2); audio.sfx('win'); particles.confetti(pos); canvas.animate([{ filter: 'brightness(3)' }, { filter: 'brightness(1)' }], { duration: 450 }); toast(`Chimney-pipe to ${s.name}`); toggleMap(); } } else toast(s ? 'Visit this scene on foot first to unlock fast travel. Follow the gold rings for a speed boost!' : 'Nothing there'); }; }
   mapOn = !mapOn; el.style.display = mapOn ? 'block' : 'none'; let mc = document.getElementById('mapclose'); if (!mc) { mc = document.createElement('button'); mc.id = 'mapclose'; mc.textContent = 'Close map  ·  tap a visited scene to travel there'; mc.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;display:none'; mc.onclick = () => toggleMap(); document.body.appendChild(mc); } mc.style.display = mapOn ? 'block' : 'none'; if (mapOn) { const nb = BEATS.find(b => !save.beats.includes(b.id)); const tg = nb ? { x: SCENES[nb.scene].gx * CELL + CELL / 2, z: SCENES[nb.scene].gz * CELL + CELL / 2 } : null; const redraw = () => { if (!mapOn) return; UI.drawBigMap(el!, pos.x, pos.z, save, yaw, tg); requestAnimationFrame(redraw); }; redraw(); }
 }
 

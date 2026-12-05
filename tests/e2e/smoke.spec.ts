@@ -47,3 +47,13 @@ test('new players get a coach, a how-to card, a countdown and an objective beam'
   await page.keyboard.press('Escape'); await expect(page.locator('#mg')).toBeHidden();
   expect(errs).toEqual([]);
 });
+
+test('Unlock all opens the arcade and any fast-travel scene', async ({ page }) => {
+  const errs: string[] = []; await start(page, errs);
+  await page.keyboard.press('Escape');
+  await page.click('#p-options'); await page.check('#o-unlock'); await page.click('#options .x-close');
+  await expect(page.locator('#p-arcade')).toBeVisible();
+  await page.click('#p-arcade');
+  expect(await page.locator('#arcade button[data-g]').count()).toBeGreaterThan(10);
+  expect(errs).toEqual([]);
+});
