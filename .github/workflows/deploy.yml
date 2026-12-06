@@ -17,6 +17,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - uses: actions/configure-pages@v5
+        with: { enablement: true }   # switches Pages to GitHub Actions if a rename or setting change reset it
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   e2e:
